@@ -1,0 +1,44 @@
+schema: spec-driven
+
+context: |
+  Language: English
+  Write OpenSpec artifacts in English.
+lifecycle:
+  actions:
+    cairn-recall:
+      title: Find relevant decisions
+      instructions: Follow “Search” in openspec/cairn/README.md. Search matching lines in docs/wiki/INDEX.md and docs/adr/INDEX.md first. Start with relevant sections of at most five pages in total. Check current change notes and consult archived evidence only as needed. Never load the whole collection.
+    cairn-capture:
+      title: Record decisions
+      instructions: Follow “Decisions” in openspec/cairn/README.md. Use the artifact language in the current OpenSpec context for titles and prose (default English). Keep template headings and field labels in English. Capture significant choices and their evidence as you work, before handing off. Exclude secrets and chat transcripts.
+    cairn-review:
+      title: Review records before archiving
+      instructions: Follow “Review” in openspec/cairn/README.md before moving the change. Use the artifact language in the current OpenSpec context for titles and prose (default English). Keep template headings and field labels in English. Check code, OpenSpec, tests and review feedback. Leave unknown reasons open. Stop and report any failed check.
+    cairn-synthesize:
+      title: Summarize lessons from the feature or epic
+      instructions: Follow “Synthesis” in openspec/cairn/README.md. Use the artifact language in the current OpenSpec context for titles and prose (default English). Keep template headings and field labels in English. Once the feature or epic is complete, update the wiki or draft a new ADR with verified findings and archive links. Maintain one matching row per page in its directory’s INDEX.md when creating, updating, renaming or removing pages. Preserve original ADRs. Leave consolidation for Maintain. Skip this if there is nothing new.
+    cairn-maintain:
+      title: Review affected knowledge after synthesis
+      instructions: Follow “Maintain” in openspec/cairn/README.md after synthesis. Use the artifact language in the current OpenSpec context (default English) and keep template headings and field labels in English. Audit only affected topics. Report findings without writing. Preserve original ADRs and archived records. Wait for approval of specific proposals before edits.
+  triggers:
+    - on: change.create.before
+      action: cairn-recall
+      mode: auto
+    - on: change.apply.before
+      action: cairn-recall
+      mode: auto
+    - on: change.apply.before
+      action: cairn-capture
+      mode: auto
+    - on: change.apply.completed
+      action: cairn-capture
+      mode: auto
+    - on: change.archive.before
+      action: cairn-review
+      mode: auto
+    - on: change.archive.completed
+      action: cairn-synthesize
+      mode: auto
+    - on: change.archive.completed
+      action: cairn-maintain
+      mode: auto

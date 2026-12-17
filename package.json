@@ -1,0 +1,54 @@
+{
+  "name": "open-spec-cairn",
+  "version": "0.1.0",
+  "description": "Git-backed engineering memory for OpenSpec lifecycle actions",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/solverit/open-spec-cairn.git"
+  },
+  "homepage": "https://github.com/solverit/open-spec-cairn#readme",
+  "bugs": "https://github.com/solverit/open-spec-cairn/issues",
+  "keywords": ["openspec", "markdown", "engineering-decisions", "adr", "coding-agents"],
+  "bin": {
+    "openspec-cairn": "bin/openspec-cairn.mjs"
+  },
+  "files": [
+    "README.ru.md",
+    "bin/openspec-cairn.mjs",
+    "bin/install.mjs",
+    "integration/lifecycle.yaml",
+    "integration/agent-instructions.md",
+    "INSTALL.md",
+    "INSTALL.ru.md",
+    "CONTRIBUTING.md",
+    "CONTRIBUTING.ru.md",
+    "docs/guide.md",
+    "docs/guide.ru.md",
+    "docs/commands.md",
+    "docs/commands.ru.md",
+    "openspec/cairn/skills/cairn-maintain/SKILL.md",
+    "openspec/cairn/README.md",
+    "openspec/cairn/README.ru.md",
+    "openspec/cairn/templates/decision.md",
+    "openspec/cairn/templates/retrospective.md",
+    "openspec/cairn/templates/wiki.md",
+    "openspec/cairn/templates/index.md",
+    "openspec/cairn/templates/adr.md"
+  ],
+  "engines": { "node": ">=22.20.0" },
+  "scripts": {
+    "test": "node --test",
+    "validate": "openspec validate --all --strict"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.3.0"
+  },
+  "overrides": {
+    "@fission-ai/openspec": { "skills": "1.11.0" }
+  }
+}
