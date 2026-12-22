@@ -19,11 +19,16 @@ openspec init --scope project --tools none --language Russian --no-animation
 cp openspec/config.yaml "$root/original.yaml"
 cp -R "$root/base/openspec/cairn" openspec/
 printf '# Team guidance\n\n' > "$root/team"
-for file in AGENTS.md CLAUDE.md; do
-  cat "$root/team" "$root/base/integration/agent-instructions.md" > "$file"
-  grep -q 'docs/wiki/INDEX.md.*docs/adr/INDEX.md' "$file"
-  grep -q 'Update OpenSpec Cairn' "$file"
-done
+cat "$root/team" "$root/base/integration/agent-instructions.md" > AGENTS.md
+grep -q 'docs/wiki/INDEX.md.*docs/adr/INDEX.md' AGENTS.md
+grep -q 'technical synonym' AGENTS.md
+grep -q 'natural-language questions' AGENTS.md
+grep -q 'Update OpenSpec Cairn' AGENTS.md
+grep -q 'cairn-architecture/SKILL.md' AGENTS.md
+test -s openspec/cairn/skills/cairn-architecture/SKILL.md
+test -s openspec/cairn/templates/architecture.md
+test ! -e docs/wiki/architecture.md
+test ! -e CLAUDE.md
 grep -q '^## Update$' openspec/cairn/README.md
 grep -q '^## Update an existing installation$' "$root/base/INSTALL.md"
 mkdir -p docs/wiki docs/adr
@@ -34,6 +39,7 @@ cat "$root/base/integration/lifecycle.yaml" >> openspec/config.yaml
 openspec lifecycle actions | grep -q cairn-synthesize
 openspec instructions create --json > "$root/create"
 grep -q cairn-recall "$root/create"
+grep -q 'technical synonym' "$root/create"
 grep -q 'docs/wiki/INDEX.md.*docs/adr/INDEX.md' "$root/create"
 openspec new change cache-catalog --json >/dev/null
 dir=openspec/changes/cache-catalog
@@ -51,8 +57,14 @@ templates=openspec/cairn/templates
 } > "$dir/memory.md"
 printf '%s\n' '- [x] 1.1 Test cache' > "$dir/tasks.md"
 openspec instructions archive --change cache-catalog --json > "$root/instructions"
+grep -q 'run Sync' "$root/instructions"
+grep -q 'architecture Audit' "$root/instructions"
 grep -q cairn-review "$root/instructions"
 grep -q cairn-maintain "$root/instructions"
+grep -q "outcome per source decision" "$root/instructions"
+grep -q "architectural rationale independently" "$root/instructions"
+grep -q "History is for wiki pages only" "$root/instructions"
+if grep -qi "status" openspec/cairn/templates/adr.md; then exit 1; fi
 test -s openspec/cairn/skills/cairn-maintain/SKILL.md
 printf '\n' >> "$dir/memory.md"
 sed 's/…/Example/g' "$templates/retrospective.md" >> "$dir/memory.md"
@@ -74,14 +86,21 @@ done
 openspec instructions create --json > "$root/after"
 cmp "$root/create" "$root/after"
 openspec validate --all --strict
+# A map and its local evidence must survive removal.
+echo 'checkout()' > orders.txt
+sed 's/…/Example/g;s|^- Example$|- [checkout](../../orders.txt)|' "$templates/architecture.md" > docs/wiki/architecture.md
+echo '| [Architecture](architecture.md) | Checkout | checkout |' >> docs/wiki/INDEX.md
+cp docs/wiki/architecture.md "$root/map"
 # Remove only the test installation, then follow each page's source again.
 cp "$root/original.yaml" openspec/config.yaml
-for file in AGENTS.md CLAUDE.md; do
-  sed '/^<!-- openspec-cairn:start -->$/,/^<!-- openspec-cairn:end -->$/d' "$file" > "$root/clean"
-  cp "$root/clean" "$file"
-  cmp "$root/team" "$file"
-done
+sed '/^<!-- openspec-cairn:start -->$/,/^<!-- openspec-cairn:end -->$/d' AGENTS.md > "$root/clean"
+cp "$root/clean" AGENTS.md
+cmp "$root/team" AGENTS.md
+test ! -e CLAUDE.md
 /bin/rm -r openspec/cairn
+grep -q 'architecture.md' docs/wiki/INDEX.md
+cmp "$root/map" docs/wiki/architecture.md
+cmp orders.txt docs/wiki/../../orders.txt
 for kind in wiki adr; do
   match=$(grep 'replica' "docs/$kind/INDEX.md" | sed -n 's/^.*](\([^)]*\)).*$/\1/p')
   test "$match" = cache.md

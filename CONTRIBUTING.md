@@ -1,6 +1,6 @@
 # Contributing to OpenSpec Cairn
 
-**English** · [Русский](CONTRIBUTING.ru.md)
+**English** · [Russian](CONTRIBUTING.ru.md)
 
 [Home](README.md) · [Walkthrough](docs/guide.md) · [Commands](docs/commands.md)
 
@@ -20,8 +20,11 @@ Build the base ZIP with `sh` and `zip`. For the standalone smoke test, put the s
 
 ```sh
 scripts/pack-base.sh
-test/standalone.sh open-spec-cairn-0.1.0.zip
+test/standalone.sh open-spec-cairn-0.3.0.zip
+test/upgrade.sh open-spec-cairn-0.3.0.zip --base-only
 ```
+
+The offline upgrade rehearsal also needs Git with tag `v0.1.0` and tar. It exercises only synthetic projects. Omit `--base-only` to include optional CLI checks with Node.js. For changes to search guidance, also run the blind file search described in the [maintenance skill](openspec/cairn/skills/cairn-maintain/SKILL.md).
 
 For CLI development and the full test suite, use Node.js 22.20 or later and npm. Run these checks from the root of your checkout.
 
@@ -44,9 +47,13 @@ Tests run in temporary directories. They exercise installation, conflict handlin
 
 Run `npm pack` and try the [optional CLI](docs/commands.md) in a separate test directory. Inspect `npm pack --dry-run` before submitting. Keep development records out of the package.
 
+For a local 0.2.0 preview, pass its original ZIP as a third argument after `--base-only`. For architecture checks, follow `test/fixtures/architecture/README.md` in the source checkout. The generator creates an isolated project with 481 pages. Compare the running example with agent answers and check for writes separately.
+
 ## Update the documentation
 
 Use `.md` for English pages and `.ru.md` for Russian. Update both versions together. Keep the link to the other language directly below the title. Link to the current language when a translation exists. Templates, agent prompts and CLI messages stay in English. When headings change, check section links in both versions.
+
+Keep code, comments, instructions, prompts, change artifacts and examples in English. Use Russian prose only in paired `.ru.md` guides. Keep copyable prompts in English in both editions. Store Russian search queries and matching sample data in `test/fixtures/search/ru.json`. This convention applies to the plugin repository. Generated knowledge follows the target project’s language.
 
 ## Prepare a release
 

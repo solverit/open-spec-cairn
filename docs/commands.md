@@ -1,6 +1,6 @@
 # Optional CLI and CI
 
-**English** · [Русский](commands.ru.md)
+**English** · [Russian](commands.ru.md)
 
 [Home](../README.md) · [Install](../INSTALL.md) · [Walkthrough](guide.md)
 
@@ -8,16 +8,20 @@ The [base installation](../INSTALL.md) uses files alone. Add this tool only when
 
 ## Automated installation
 
-For CLI installation, use Node.js 22.20+ and npm. Download [`open-spec-cairn-0.1.0.tgz`](https://github.com/solverit/open-spec-cairn/releases/download/v0.1.0/open-spec-cairn-0.1.0.tgz). Run both commands from the root of your OpenSpec project. Replace `./open-spec-cairn-0.1.0.tgz` with the path to the separate CLI package. The installer uses the `yaml` library and installs the eight plugin files and OpenSpec actions. It creates missing indexes and adds the [project knowledge reminder](../integration/agent-instructions.md) to both `AGENTS.md` and `CLAUDE.md`. Reinstalling updates only the marked block in each file. Check the dry run for conflicts. Ask the agent to [index existing pages](../openspec/cairn/README.md#maintain-the-indexes) after installation.
+For CLI installation, use Node.js 22.20+ and npm. Download [`open-spec-cairn-0.3.0.tgz`](https://github.com/solverit/open-spec-cairn/releases/download/v0.3.0/open-spec-cairn-0.3.0.tgz). Run both commands from the root of your OpenSpec project. Replace `./open-spec-cairn-0.3.0.tgz` with the path to the separate CLI package. The installer uses the `yaml` library and installs the ten plugin files and OpenSpec actions. It creates missing indexes and adds the [project knowledge reminder](../integration/agent-instructions.md) to `AGENTS.md`. Reinstalling preserves the reminder and stops on local changes inside its markers. Check the dry run for conflicts. Ask the agent to [index existing pages](../openspec/cairn/README.md#maintain-the-indexes) after installation.
 
 ```sh
-npm exec --yes --ignore-scripts --package="./open-spec-cairn-0.1.0.tgz" -- openspec-cairn init --dry-run
-npm exec --yes --ignore-scripts --package="./open-spec-cairn-0.1.0.tgz" -- openspec-cairn init
+npm exec --yes --ignore-scripts --package="./open-spec-cairn-0.3.0.tgz" -- openspec-cairn init --dry-run
+npm exec --yes --ignore-scripts --package="./open-spec-cairn-0.3.0.tgz" -- openspec-cairn init
 ```
 
 Below, `openspec-cairn` refers to the package executable. For a one-time run, replace `init` in the second command with the desired subcommand. Most operations can also run from a single script.
 
-`init` restores missing files and refreshes the marked reminders. It stops if plugin files or actions conflict. To switch releases, [ask the agent to update Cairn](../README.md#update-cairn). The optional CLI is distributed separately.
+`init` restores missing files and adds a missing reminder. It stops if plugin files or actions conflict. To switch releases, [ask the agent to update Cairn](../README.md#update-cairn). The optional CLI is distributed separately.
+
+## Architecture pages
+
+Use the agent for Bootstrap, Sync and Audit. For a marked architecture region, `check --pages` verifies the marker pair, required wiki sections, relative file links including local Sources and the index entry. No archived change is required. The check cannot verify anchors, active routes, ownership or diagram accuracy.
 
 ## CI check
 
@@ -29,18 +33,32 @@ node tools/openspec-cairn.mjs check
 
 The check requires no npm installation. A failure exits with status `1`. It checks active records and Cairn pages, including their links to the archive. Missing records are allowed, so a passing check cannot establish that a retrospective happened. Every command except `init` works from the single script. For example, run `node tools/openspec-cairn.mjs find redis` to search.
 
+## Check each Evidence path
+
+```sh
+node tools/openspec-cairn.mjs evidence cache-catalog
+node tools/openspec-cairn.mjs evidence --archive 2026-03-01-cache-catalog
+```
+
+Use the actual directory name after the move. This optional single-file check reads Git and reports working tree, index (next commit) and HEAD presence per path. For archives it also checks the unique commit adding the archived note. Shallow, missing or ambiguous history gives `unknown`. Compare that tree with HEAD for later removal. A missing working file, absent or unavailable index entry or malformed path fails the check. A staged addition can pass before commit. Content, intent and the choice of revision still require review. No note commands run.
+
 ## Search
 
 ```sh
 openspec-cairn find --index Redis replica
 ```
 
-This searches only `docs/wiki/INDEX.md` and `docs/adr/INDEX.md`, returning up to five matching paths and short descriptions across both tables. More distinct matching terms rank higher. It does not open the linked pages or scan change history. For a broader search, use the commands below.
+Use a complete question or a single fragment. Only `docs/wiki/INDEX.md` and `docs/adr/INDEX.md` are read. Together they return up to five candidate paths with excerpts. Distinctive terms carry more weight than common words. Exact matches outrank comparable approximate ones. Search ignores case and treats the Russian letters io and ie alike.
+
+In questions the CLI discounts common function words, compares simple Russian and English word forms and tolerates a single typing error in longer words. For three or more distinct content terms, results require at least one exact match or a row matching two clues. A single fragment still searches by substring. For a synonym or a different description of the same symptom, try another query. Check the actual answer, especially if only one clue matched. Keep the first pass to five pages total across all attempts.
 
 ```sh
+openspec-cairn find --active Redis
 openspec-cairn find
 openspec-cairn find Redis cache
 ```
+
+For open questions use `find --active` with search terms. It reads only `memory.md`, `proposal.md`, `design.md` and `tasks.md` of active changes, including those without notes. Compare plans with recorded choices and implementation.
 
 Search includes active and archived notes and Markdown pages directly inside `docs/wiki/` and `docs/adr/`, excluding the indexes. Without arguments, `find` lists them all. With search terms, it looks for case-insensitive substrings in file paths and contents. A single term is enough to match. Documents matching more distinct terms appear first.
 
@@ -79,13 +97,16 @@ openspec-cairn draft adr shared-cache 2026-03-01-cache-catalog 2026-03-04-invali
 
 After `wiki` or `adr`, supply a topic using lowercase Latin letters, digits and hyphens. Follow it with one or more archive directory names, including dates. Each archive needs a complete record with a review and accessible evidence.
 
-These commands create `docs/wiki/cache-checks.md` and `docs/adr/shared-cache.md` with links to the archive. The CLI creates missing directories and never overwrites an existing file. Fill in the drafts, verify the decision status and [add one row per page](../openspec/cairn/README.md#maintain-the-indexes) to the corresponding index. The CLI leaves this wording to the author.
+These commands create `docs/wiki/cache-checks.md` and `docs/adr/shared-cache.md` with links to the archive. The CLI creates missing directories and never overwrites an existing file. Fill in the drafts, verify evidence for one choice already made and its reason and [add one row per page](../openspec/cairn/README.md#maintain-the-indexes) to the corresponding index. The CLI leaves this wording to the author.
 
 ```sh
 openspec-cairn check
+openspec-cairn check --pages
 ```
 
-Without a change name, Cairn checks all active records. It recognizes pages by their archive links or the template fields `## Limitations and verification` and `- Revisit —`. It checks those pages for unfilled placeholders and broken or missing archive links. The check also reports missing entries for Cairn pages, incomplete rows, duplicate targets and broken index links. Other project pages can keep their own format. The check does not revalidate the entire archive.
+After synthesis use `check --pages` to validate pages and indexes independently, even when active changes have unfinished notes.
+
+Without a name, `check` checks active records and recognizes Cairn pages by change links or template structure. It checks placeholders, required ADR sections, change sources and index rows. For an immutable ADR it also tries a unique dated directory matching the original change ID. Other project pages may keep their format. This does not revalidate the whole archive.
 
 ## Maintenance
 
@@ -96,7 +117,7 @@ openspec-cairn maintain Redis replica
 
 Both commands are read-only. The first reviews both indexes and the current Markdown pages in their directories. The second checks the indexes and limits page reads to matching paths or index descriptions. It lists up to five of the longest pages in scope by word count. Matching titles, repeated wiki text, missing entries and broken local links are leads for review. The CLI cannot decide whether a claim is still true. Use `check` for CI and the [Maintain workflow](../openspec/cairn/README.md#maintain) for proposed edits and review.
 
-After approval, put confirmed replacements in a separate table in the same index, below the active topics. Keep both original files. The successor must be in the active table of the same directory. If it changes again, update older links to point directly to the new current page.
+Without terms, `maintain` also inventories change, archive and specification directories and page names. Missing notes need separate review. Only for approved wiki consolidation use the following table in `docs/wiki/INDEX.md`. Keep originals and link directly to the current article.
 
 ```md
 ## History
@@ -106,7 +127,7 @@ After approval, put confirmed replacements in a separate table in the same index
 | [Local cache](local-cache.md) | [Shared cache](shared-cache.md) |
 ```
 
-`find --index` uses current topics. Full-text `find` labels historical matches with their successor. `check` rejects missing files, duplicate entries and links to inactive successors.
+`find --index` searches current wiki topics and every indexed ADR, including titles from older History rows. Full-text `find` labels historical wiki matches with their successor. `check` verifies wiki successor links. Review legacy ADR metadata separately with `maintain`.
 
 ## Where files live
 
@@ -120,7 +141,7 @@ After approval, put confirmed replacements in a separate table in the same index
 | `openspec/changes/archive/<date>-<id>/memory.md` | Historical record of a change |
 | `docs/wiki/INDEX.md`, `docs/adr/INDEX.md` | Topic links, when to read and keywords |
 | `docs/wiki/<topic>.md` | Current practices and verification steps |
-| `docs/adr/<topic>.md` | Architectural decisions, status and consequences |
+| `docs/adr/<topic>.md` | One choice, context, rationale, consequences and sources |
 
 ## How OpenSpec passes instructions to agents
 

@@ -11,7 +11,7 @@
 Все примеры ниже выполняются через агента без CLI Cairn. Можно пройти те же шаги вручную в редакторе. Начните с поиска прошлых решений о кэше.
 
 ```text
-Search matching lines in docs/wiki/INDEX.md and docs/adr/INDEX.md for Redis and caching. Read only relevant sections of up to five pages first. Follow the Search instructions in openspec/cairn/README.md if more evidence is needed. Cite sources and conditions for revisiting the decision.
+Why does another instance still show an old price? Follow Search in openspec/cairn/README.md using ordinary file search. Check docs/wiki/INDEX.md and docs/adr/INDEX.md. Cite the applicable check and the original reason if documented.
 ```
 
 По двум индексам найдите подходящие страницы вики и архитектурные решения (ADR). Проверьте заметки текущей задачи, а за основаниями перейдите по ссылкам в архив. Если индекса нет или он устарел, ищите короткие совпадения в именах и содержимом файлов. Если ответ пустой, можно начинать работу. Если нашли старую запись, сверьте её с текущим кодом. С тех пор архитектура могла измениться.
@@ -68,7 +68,7 @@ Review cache-catalog against the code, tests, OpenSpec and available feedback. U
 Подставляйте только реальные результаты своего проекта. Если тесты не запускались, укажите это. Проверьте поля и пути к основаниям.
 
 ```text
-Check each field against the templates and open each evidence path. Report missing information and unresolved questions before archiving.
+Check every Evidence path in the working tree and Git index before and after the move. Check incoming wiki and ADR links. Report gaps before archiving.
 ```
 
 Теперь можно архивировать изменение привычным способом в OpenSpec. Запись переместится вместе с остальными файлами изменения. Путь `./design.md` останется действительным.
@@ -78,10 +78,10 @@ Check each field against the templates and open each evidence path. Report missi
 Допустим, появилось второе изменение о сбросе кэша. В конце фичи команда решает описать проверку свежести карточек в вики. Если страница уже есть, обновите её. Для новой страницы проверьте реальные имена каталогов в `openspec/changes/archive/`.
 
 ```text
-Use openspec/cairn/templates/wiki.md to draft docs/wiki/catalog-cache.md. Link the archived records for cache-catalog and invalidate-cache. Update the matching row in docs/wiki/INDEX.md.
+Before editing, show a chat table with one outcome per decision. Consider wiki and ADR independently. Use openspec/cairn/templates/wiki.md to draft docs/wiki/catalog-cache.md. Link the archived records for cache-catalog and invalidate-cache. Update the matching row in docs/wiki/INDEX.md.
 ```
 
-Проверьте, что агент сослался на обе записи. Опишите область применения и воспроизводимую проверку. Если выбор определяет архитектуру нескольких сервисов, подготовьте `docs/adr/local-cache.md` по [шаблону ADR](../openspec/cairn/templates/adr.md). Опишите причины, последствия и условия пересмотра решения. Дублировать один и тот же вывод в двух документах незачем.
+Сошлитесь на обе записи. В вики покажите проверку реплик. Зафиксированная причина выбора локального кэша даёт основание для отдельного [ADR](../openspec/cairn/templates/adr.md) в `docs/adr/local-cache.md`. Свяжите документы взаимными ссылками. Предложение перейти на Redis оставьте в дизайне. По коду с Redis причину перехода установить нельзя. Когда выбор и мотив зафиксированы, свяжите новый ADR с первым и опишите точную границу изменения. Оставьте оба в таблице тем. При переименовании команды обновите только вики.
 
 В `docs/wiki/INDEX.md` можно добавить такую строку. Для ADR используйте тот же формат в `docs/adr/INDEX.md`. Включите страницу и её индекс в один коммит.
 
@@ -114,6 +114,24 @@ We're adding a second catalog replica. Why did we rule out Redis? Find the evide
 > Обновите цену на реплике A. При следующем чтении на A должна появиться новая цена. На B измерьте, как долго видна старая цена. Проверили пока только сценарий с одним процессом.
 
 В сокращённом тексте по-прежнему видно, что уже проверили и что ещё предстоит выяснить. В предложении должны остаться ссылки на оба источника. Согласуйте этот пункт, попросите показать изменения и проверьте ссылки. Если заметки относятся к разным архитектурным решениям, сохраните оба ADR.
+
+## 7. Проследите путь заказа до оплаты
+
+> Build a current architecture overview from code for the local profile. Show the draft and wiki row first without writing.
+
+Даже без истории изменений [Bootstrap](../openspec/cairn/skills/cairn-architecture/SKILL.md) может проследить вызов из Orders через HTTP-клиент в Billing. Проверьте клиент, получателя и конфигурацию запуска. Попросите сохранить проверенную карту. Откройте `docs/wiki/INDEX.md` и перейдите по строке в `architecture.md`. Два маркера из [шаблона](../openspec/cairn/templates/architecture.md) подключают Sync для указанной области. Для подключения рукописной страницы нужно согласие владельца.
+
+Допустим, `extract-billing` добавляет оплату через событие. При архивировании через агента Sync выполняется до возможной отсрочки обобщения по эпику. Проверьте наличие HTTP и флага, который включает `order.created`. После удаления HTTP в таблице и на схеме остаётся только событие. Смена подписи кнопки правки карты не требует.
+
+При прямой архивации из терминала действия агента пропускаются. Действие завершения может повториться или прийти после пропуска синхронизации требований. Укажите точный ID и проверьте ограничения в отчёте. Архивировать повторно не нужно.
+
+> Sync architecture from the archived change extract-billing. Check the current handler and show the diff.
+
+Ожидайте один статус из списка `updated`, `unchanged`, `bootstrap-needed`, `partial` или `blocked`. При неясной области запросите тематическую проверку.
+
+> Audit the payment architecture against code. Report only.
+
+Если A1 — устаревшая ссылка, а A2 — пропущенный воркер, попросите **“Apply A1 only and repeat the audit.”** Убедитесь, что A2 остаётся открытым. При изменении источника потребуется новое предложение. В новом чате спросите **“How does an order reach payment and where can I verify the handler?”** Проверьте ссылки на текущую регистрацию и маршрутизацию.
 
 ## Что можно сохранять
 

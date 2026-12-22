@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync, execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
+import ru from './fixtures/search/ru.json' with { type: 'json' };
 
 const installer = resolve('bin/openspec-cairn.mjs');
 const openspec = resolve('node_modules/@fission-ai/openspec/bin/openspec.js');
@@ -226,6 +227,8 @@ test('real OpenSpec lifecycle, two archives, synthesis and handover without npm 
     p.write(dir + '/tasks.md', '- [x] 1.1 Test cache\n');
     const { lifecycle } = p.os('instructions', 'archive', '--change', name);
     assert.equal(lifecycle.before[0].id, 'cairn-review');
+    assert.match(lifecycle.completed[0].instructions, /outcome per source decision.*independently.*one already made architectural choice.*index every ADR directly/);
+    assert.match(lifecycle.completed[1].instructions, /without page edits.*wiki pages only/);
     assert.deepEqual(lifecycle.completed.map(a => a.id), ['cairn-synthesize', 'cairn-maintain']);
     p.cairn('review', name);
     p.write(record, p.read(record).replace('…', 'design.md').replace('…', 'unchanged')
@@ -245,7 +248,8 @@ test('real OpenSpec lifecycle, two archives, synthesis and handover without npm 
     assert.doesNotMatch(draft, /\p{Script=Cyrillic}/u);
     assert.match(draft, /^## Sources$/m);
     if (kind === 'adr') {
-      assert.match(draft, /Status — …[\s\S]*Context — …[\s\S]*Consequences — …/);
+      assert.deepEqual(draft.match(/^## .+$/gm), ['## Context', '## Decision', '## Rationale', '## Consequences', '## Sources']);
+      assert.doesNotMatch(draft, /Status/i);
     } else {
       assert.match(draft, /When to use this[\s\S]*Limitations and verification/);
     }
@@ -420,17 +424,17 @@ test('indexes belong to the project and survive installation with custom section
   const empty = p.read(index);
   assert.equal(empty, p.read('openspec/cairn/templates/index.md').replace('<kind>', 'Wiki'));
   assert.ok(readFileSync(index, 'utf8').startsWith(empty));
-  const row = '| [Кэш](cache.md) | Меняется число реплик | Redis, реплика |\n';
+  const row = ru.cache.row;
   p.write(index, empty + row);
   assert.equal(p.init(), 'Cairn is already installed.');
   assert.equal(p.read(index), empty + row);
   assert.throws(() => p.cairn('check'), /Missing page/);
   p.write('docs/wiki/cache.md', '# Project document');
   p.cairn('check');
-  assert.match(p.cairn('find', '--index', 'РЕПЛИКА'), /Кэш/);
+  assert.ok(p.cairn('find', '--index', ru.cache.query).includes(ru.cache.title));
   assert.throws(() => p.cairn('draft', 'wiki', 'index', 'one'), /reserved/);
   for (const bad of [row + row, row.replace('cache.md', '../cache.md'),
-    row.replace('cache.md', 'INDEX.md'), row.replace('Redis, реплика', '…')]) {
+    row.replace('cache.md', 'INDEX.md'), row.replace(ru.cache.keywords, '…')]) {
     p.write(index, empty + bad);
     assert.throws(() => p.cairn('check'), /INDEX.md/);
   }
@@ -474,53 +478,69 @@ test('indexed recall ranks and limits results across 100 pages without reading p
 
 const reminder = readFileSync('integration/agent-instructions.md', 'utf8');
 
-test('init previews and creates both root instruction files from the packaged reminder', t => {
+test('init previews and creates only AGENTS.md from the packaged reminder', t => {
   const p = project(t);
   p.mkdir('openspec/changes');
   const preview = p.init('--dry-run');
-  for (const file of ['AGENTS.md', 'CLAUDE.md']) {
-    assert.ok(preview.includes('+ ' + file));
-    assert.ok(!existsSync(p.path(file)));
-  }
+  assert.ok(preview.includes('+ AGENTS.md'));
+  assert.doesNotMatch(preview, /CLAUDE\.md/);
+  assert.ok(!existsSync(p.path('AGENTS.md')));
   assert.equal(p.init(), preview);
-  for (const file of ['AGENTS.md', 'CLAUDE.md']) assert.equal(p.read(file), reminder);
+  assert.equal(p.read('AGENTS.md'), reminder);
+  assert.ok(!existsSync(p.path('CLAUDE.md')));
   assert.equal(p.init(), 'Cairn is already installed.');
 });
 
-test('init appends and refreshes only the managed block, preserving BOM, CRLF and surrounding rules', t => {
+test('init appends once and protects local edits to the managed block, preserving BOM, CRLF and surrounding rules', t => {
   const p = project(t);
   p.mkdir('openspec/changes');
-  const team = '\uFEFF# Команда\r\n\r\nСначала запусти тесты.';
+  const team = '\uFEFF# Team\r\n\r\nRun tests first.';
   const old = '<!-- openspec-cairn:start -->\nOld guidance\n<!-- openspec-cairn:end -->';
   const claude = '# Build\n\n' + old + '\n\n# Deploy\nKeep this.';
   p.write('AGENTS.md', team);
   p.write('CLAUDE.md', claude);
   const preview = p.init('--dry-run');
-  assert.match(preview, /~ AGENTS.md\n~ CLAUDE.md/);
+  assert.match(preview, /~ AGENTS\.md/);
+  assert.doesNotMatch(preview, /CLAUDE\.md/);
   assert.equal(p.read('AGENTS.md'), team);
   assert.equal(p.read('CLAUDE.md'), claude);
   p.init();
   assert.equal(p.read('AGENTS.md'), team + '\r\n\r\n' + reminder.replaceAll('\n', '\r\n'));
-  assert.equal(p.read('CLAUDE.md'), claude.replace(old, reminder.trimEnd()));
+  assert.equal(p.read('CLAUDE.md'), claude);
   assert.equal(p.init(), 'Cairn is already installed.');
   p.write('AGENTS.md', '\uFEFF' + old);
+  assert.throws(() => p.init(), /Reminder conflict/);
+  assert.equal(p.read('AGENTS.md'), '\uFEFF' + old);
+  p.write('AGENTS.md', '\uFEFF' + reminder.trimEnd());
   p.init();
   assert.equal(p.read('AGENTS.md'), '\uFEFF' + reminder.trimEnd());
+  assert.equal(p.init(), 'Cairn is already installed.');
+});
+
+test('a malformed legacy reminder in CLAUDE.md is outside the installation', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes');
+  const legacy = '# Team rules\n<!-- openspec-cairn:start -->\nUnfinished local edit';
+  p.write('CLAUDE.md', legacy);
+  assert.doesNotMatch(p.init('--dry-run'), /CLAUDE\.md/);
+  p.init();
+  assert.equal(p.read('AGENTS.md'), reminder);
+  assert.equal(p.read('CLAUDE.md'), legacy);
   assert.equal(p.init(), 'Cairn is already installed.');
 });
 
 test('ambiguous reminder boundaries stop installation before any writes', t => {
   const p = project(t);
   p.mkdir('openspec/changes');
-  p.write('AGENTS.md', 'Team rules');
+  p.write('CLAUDE.md', 'Team rules');
   const start = '<!-- openspec-cairn:start -->';
   const end = '<!-- openspec-cairn:end -->';
   for (const bad of [start, end, end + '\n' + start, reminder + reminder,
     'Team rule ' + reminder, reminder.trimEnd() + ' extra text']) {
-    p.write('CLAUDE.md', bad);
-    assert.throws(() => p.init(), /markers in CLAUDE.md/);
-    assert.equal(p.read('CLAUDE.md'), bad);
-    assert.equal(p.read('AGENTS.md'), 'Team rules');
+    p.write('AGENTS.md', bad);
+    assert.throws(() => p.init(), /markers in AGENTS.md/);
+    assert.equal(p.read('AGENTS.md'), bad);
+    assert.equal(p.read('CLAUDE.md'), 'Team rules');
     for (const path of ['docs', config, guide]) assert.ok(!existsSync(p.path(path)));
   }
 });
@@ -528,9 +548,9 @@ test('ambiguous reminder boundaries stop installation before any writes', t => {
 test('init leaves linked project instructions untouched', { skip: process.platform === 'win32' }, t => {
   const p = project(t);
   p.mkdir('openspec/changes');
-  p.write('AGENTS.md', 'Shared rules');
-  symlinkSync('AGENTS.md', p.path('CLAUDE.md'));
-  assert.throws(() => p.init(), /Invalid path CLAUDE.md/);
+  p.write('team.md', 'Shared rules');
+  symlinkSync('team.md', p.path('AGENTS.md'));
+  assert.throws(() => p.init(), /Invalid path AGENTS.md/);
   assert.equal(p.read('AGENTS.md'), 'Shared rules');
   assert.ok(!existsSync(p.path(guide)));
 });
@@ -565,39 +585,451 @@ test('Maintain audits in scope, reports compaction candidates and leaves all sou
   for (const [file, body] of Object.entries(inputs)) assert.equal(p.read(file), body);
 });
 
-test('approved consolidation keeps historical pages and ADRs accessible outside active recall', t => {
+test('approved wiki consolidation keeps original pages outside active recall', t => {
   const p = project(t);
   p.mkdir('openspec/changes/archive/source');
   p.init();
   const record = 'openspec/changes/archive/source/memory.md';
   p.write(record, 'Original evidence');
-  for (const kind of ['wiki', 'adr']) {
-    const dir = 'docs/' + kind;
-    const index = dir + '/INDEX.md';
-    const old = dir + '/old.md';
-    const current = dir + '/current.md';
-    const body = '# Local cache\nReason for old choice\n[Evidence](../../' + record + ')\n';
-    p.write(old, body);
-    p.write(current, '# Shared cache\n[Evidence](../../' + record + ')\n');
-    const active = p.read(index) + '| [Shared](current.md) | Scale | Redis |\n';
-    const history = '\n## History\n\n| Historical page | Current page |\n| --- | --- |\n';
-    const link = '| [Local](old.md) | [Shared](current.md) |\n';
-    p.write(index, active + history + link);
-    p.cairn('check');
-    assert.equal(p.cairn('find', '--index', 'local'), 'No indexed matches.');
-    assert.ok(p.cairn('find', '--index', 'redis').includes(current));
-    assert.ok(p.cairn('find', 'Reason').includes('[History → ' + current + '] ' + old));
-    assert.ok(!p.cairn('maintain').includes(old));
-    assert.equal(p.read(old), body);
-    for (const invalid of [link + link, link.replace('current.md', 'old.md'),
-      link.replace('current.md', 'gone.md'), link.replace('old.md', '../outside.md')]) {
-      p.write(index, active + history + invalid);
-      assert.throws(() => p.cairn('check'), /INDEX.md/);
-    }
-    p.write(index, active + '| [Local](old.md) | Old | local |\n' + history + link);
-    assert.throws(() => p.cairn('check'), /Duplicate entry/);
-    p.write(index, active + history + link);
+  const dir = 'docs/wiki';
+  const index = dir + '/INDEX.md';
+  const old = dir + '/old.md';
+  const current = dir + '/current.md';
+  const body = '# Local cache\nReason for old choice\n[Evidence](../../' + record + ')\n';
+  p.write(old, body);
+  p.write(current, '# Shared cache\n[Evidence](../../' + record + ')\n');
+  const active = p.read(index) + '| [Shared](current.md) | Scale | Redis |\n';
+  const history = '\n## History\n\n| Historical page | Current page |\n| --- | --- |\n';
+  const link = '| [Local](old.md) | [Shared](current.md) |\n';
+  p.write(index, active + history + link);
+  p.cairn('check');
+  assert.equal(p.cairn('find', '--index', 'local'), 'No indexed matches.');
+  assert.ok(p.cairn('find', '--index', 'redis').includes(current));
+  assert.ok(p.cairn('find', 'Reason').includes('[History → ' + current + '] ' + old));
+  assert.ok(p.cairn('maintain').includes('Inventory — ' + old));
+  assert.ok(!p.cairn('maintain').includes('Size — ' + old));
+  assert.equal(p.read(old), body);
+  for (const invalid of [link + link, link.replace('current.md', 'old.md'),
+    link.replace('current.md', 'gone.md'), link.replace('old.md', '../outside.md')]) {
+    p.write(index, active + history + invalid);
+    assert.throws(() => p.cairn('check'), /INDEX.md/);
   }
+  p.write(index, active + '| [Local](old.md) | Old | local |\n' + history + link);
+  assert.throws(() => p.cairn('check'), /Duplicate entry/);
+  p.write(index, active + history + link);
   assert.equal(p.read(record), 'Original evidence');
-  assert.match(p.cairn('maintain'), /Historical entries skipped — 2/);
+  assert.match(p.cairn('maintain'), /Historical entries skipped — 1/);
+});
+
+function repository(p) {
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Cairn', '-c', 'user.email=test@example.org',
+    '-c', 'commit.gpgsign=false', ...args], { cwd: p.path('.'), encoding: 'utf8' }).trim();
+  git('init', '-q');
+  return git;
+}
+
+test('evidence checks every literal path before and after the move, distinguishing Git trees', t => {
+  const p = project(t);
+  const git = repository(p);
+  const dir = 'openspec/changes/queue';
+  const name = '2026-03-01-queue';
+  const dest = 'openspec/changes/archive/' + name;
+  p.mkdir(dir);
+  p.mkdir('openspec/changes/archive');
+  p.write(dir + '/design.md', 'original');
+  p.write('receipt.js', 'test');
+  p.write('two words', 'data');
+  const note = [
+    '## Decision — Deliver',
+    '- Evidence — `./design.md`, `receipt.js`, `two words`, `missing.js`',
+    '## Decision — Verify',
+    '- Evidence — `$(touch executed)` `*.js` `new.js`',
+  ].join('\n');
+  p.write(dir + '/memory.md', note);
+  git('add', '.');
+  git('commit', '-qm', 'before');
+  p.write('new.js', 'new');
+  const inspect = (...args) => spawnSync(process.execPath, [installer, 'evidence', ...args], { cwd: p.path('.'), encoding: 'utf8' });
+  const first = inspect('queue');
+  assert.equal(first.status, 1);
+  assert.equal(first.stdout.trim().split('\n').length, 7);
+  assert.match(first.stdout, /before archive.*changes\/queue\/memory.md.*Deliver.*missing.js.*worktree=absent/);
+  assert.match(first.stdout, /Verify.*new.js.*worktree=present index=absent HEAD=absent/);
+  assert.match(first.stdout, /\*\.js.*index=absent HEAD=absent/);
+  assert.ok(!existsSync(p.path('executed')));
+  git('add', '-N', 'new.js');
+  assert.match(inspect('queue').stdout, /new.js.*index=absent/);
+  git('add', 'new.js');
+  const valid = note.split(', `missing.js`')[0] + ', `new.js`';
+  p.write(dir + '/memory.md', valid);
+  assert.match(p.cairn('evidence', 'queue'), /new.js.*index=present HEAD=absent/);
+  renameSync(p.path(dir), p.path(dest));
+  git('add', '-A');
+  assert.match(p.cairn('evidence', '--archive', name), /after archive.*\.\/design.md.*index=present HEAD=absent archive=unknown/);
+  // Simulate a pre-existing archive with a bad citation.
+  p.write(dest + '/memory.md', valid + ', `never.js`');
+  git('add', '.');
+  git('commit', '-qm', 'archive');
+  git('rm', '-q', 'receipt.js');
+  git('commit', '-qm', 'later');
+  const after = inspect('--archive', name);
+  assert.equal(after.status, 1);
+  assert.match(after.stdout, /receipt.js.*HEAD=absent archive=present/);
+  assert.match(after.stdout, /never.js.*HEAD=absent archive=absent/);
+  assert.match(after.stdout, /design.md.*HEAD=present archive=present/);
+  assert.equal(git('status', '--porcelain'), '');
+});
+
+test('legacy ADR tables remain searchable and do not assign a successor or suppress original pages', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes');
+  p.init();
+  const index = 'docs/adr/INDEX.md';
+  const old = 'docs/adr/old.md';
+  const content = '# Offline\n- Status — Proposed\nLocal wording\n';
+  p.write(old, content);
+  p.write('docs/adr/network.md', '# Network');
+  p.write('docs/adr/clock.md', '# Clock\n## Context\nLocal\n## Decision\nUse UTC\n## Consequences\nConvert for display\n');
+  const rows = p.read(index) + '| [Network](network.md) | Reconnect | online |\n' +
+    '\n## History\n\n| Historical page | Current page |\n| --- | --- |\n| [Offline](old.md) | [Network](network.md) |\n' +
+    '\n| Topic | Status | Keywords |\n| --- | --- | --- |\n| [Clock](clock.md) | Proposed | drift |\n';
+  p.write(index, rows);
+  assert.match(p.cairn('find', '--index', 'offline'), /old.md/);
+  assert.match(p.cairn('find', '--index', 'drift'), /clock.md/);
+  assert.equal(p.cairn('find', '--index', 'Proposed'), 'No indexed matches.');
+  assert.match(p.cairn('find', 'wording'), /^\[ADR\] docs\/adr\/old.md/);
+  assert.match(p.cairn('maintain'), /legacy ADR links[\s\S]+legacy metadata/);
+  p.cairn('check');
+  assert.equal(p.read(old), content);
+  assert.equal(p.read(index), rows);
+});
+
+test('full audit lists all 23 archives including four without notes, plus active changes, specs and pages', t => {
+  const p = project(t);
+  const git = repository(p);
+  for (let n = 1; n <= 23; n++) {
+    const dir = 'openspec/changes/archive/2026-03-' + String(n).padStart(2, '0') + '-part-' + n;
+    p.mkdir(dir);
+    p.write(dir + '/design.md', 'Plan a delivery');
+    p.write(dir + '/tasks.md', '- [x] Deliver');
+    if (n > 4) p.write(dir + '/memory.md', '# Decisions — part-' + n);
+  }
+  p.mkdir('openspec/specs/delivery');
+  p.write('openspec/specs/delivery/spec.md', 'Check the destination');
+  p.mkdir('openspec/changes/enable');
+  p.write('openspec/changes/enable/tasks.md', '- [x] 6.3 Support the previous format');
+  p.init();
+  p.write('docs/wiki/setup.md', '# Setup');
+  git('add', '.');
+  git('commit', '-qm', 'before audit');
+  const audit = p.cairn('maintain');
+  const entries = audit.split('\n').filter(line => line.startsWith('Inventory — openspec/changes/archive/'));
+  assert.equal(entries.length, 23);
+  assert.equal(entries.filter(line => line.includes('memory.md missing')).length, 4);
+  assert.match(audit, /changes\/enable.*unreviewed/);
+  assert.match(audit, /specs\/delivery.*spec.md present/);
+  assert.match(audit, /Inventory — docs\/wiki\/setup.md/);
+  assert.doesNotMatch(p.cairn('maintain', 'setup'), /part-23/);
+  assert.equal(git('status', '--porcelain'), '');
+});
+
+test('approved wiki link repair leaves ADR citations intact and ambiguous archive IDs unresolved', t => {
+  const p = project(t);
+  const git = repository(p);
+  const dir = 'openspec/changes/limits';
+  const moved = 'openspec/changes/archive/2026-03-02-limits';
+  p.mkdir(dir);
+  p.mkdir('openspec/changes/archive');
+  p.write(dir + '/design.md', 'A retry must share the operation limit to prevent double spending.');
+  p.init();
+  const page = '# Retry\n[Choice](../../' + dir + '/design.md#limit)\n';
+  for (const kind of ['wiki', 'adr']) {
+    const index = 'docs/' + kind + '/INDEX.md';
+    p.write('docs/' + kind + '/retry.md', page);
+    p.write(index, p.read(index) + '| [Retry](retry.md) | Handoff | limit |\n');
+  }
+  p.cairn('check');
+  renameSync(p.path(dir), p.path(moved));
+  git('add', '.');
+  git('commit', '-qm', 'archive');
+  const audit = p.cairn('maintain');
+  assert.match(audit, /2026-03-02-limits\/design.md.*Preserve the ADR/);
+  assert.match(audit, /Propose a link update/);
+  assert.equal(git('status', '--porcelain'), '');
+  assert.throws(() => p.cairn('check'), /missing source/);
+  p.write('docs/wiki/retry.md', page.replace(dir, moved));
+  p.cairn('check');
+  assert.equal(git('diff', '--name-only'), 'docs/wiki/retry.md');
+  cpSync(p.path(moved), p.path(moved.replace('03-02', '03-05')), { recursive: true });
+  assert.throws(() => p.cairn('check'), /missing source/);
+  assert.equal(p.read('docs/adr/retry.md'), page);
+});
+
+// Simulate editorial work with fixed answers. These are checks on the resulting
+// documents, indexes and handoff, not a claim that the CLI can infer intent.
+test('epic handoff keeps three linked choices and an independent one directly searchable', t => {
+  const p = project(t);
+  const git = repository(p);
+  const archive = '2026-03-01-recover-jobs';
+  const base = 'openspec/changes/archive/' + archive;
+  p.mkdir(base);
+  p.init();
+  const index = 'docs/adr/INDEX.md';
+  const choices = [
+    ['balance', 'Worker retry', 'A lost reply let the next worker spend twice.',
+      'Reserve centrally by job ID.', 'Retries must share the same limit.', 'New reservations require a connection.'],
+    ['leases', 'Offline reservation', 'A warehouse loses connectivity.',
+      'Allow one prepaid offline lease per job.', 'Prepayment prevents reuse during an outage.',
+      'Only the connection requirement in [Worker retry](balance.md) changes. The limit stays shared.'],
+    ['expiry', 'Lease expiration', 'Abandoned leases held funds indefinitely.',
+      'Reclaim a lease after reconciliation.', 'Late receipts must be counted before reuse.',
+      'Only the duration of [Offline reservation](leases.md) changes.'],
+    ['outbox', 'SQLite receipt', 'An injected insert failure lost the receipt after a debit.',
+      'Commit the debit and receipt in one SQLite transaction.', 'Rollback prevents an unmatched debit.',
+      'A failed insert also cancels the debit.'],
+  ];
+  const other = [
+    ['replay', 'Lost acknowledgment', '', 'Compare receipt fingerprints.', 'Detect a duplicate before retrying.'],
+    ['repeat', 'Second worker', '', 'Reuse the job balance.', 'A retry must not reset the limit.'],
+    ['client', 'Desktop tools', '', 'A manual client has no batch tools.', 'Reason unknown.'],
+    ['planning', 'Queue weights', '', 'Weights are still under discussion.', 'No selection yet.'],
+    ['trace', 'Trace command', '', 'Use the existing trace command.', 'Verification is unchanged.'],
+  ];
+  const decisions = [...choices, ...other];
+  p.write(base + '/design.md', decisions.map(([, title, context, choice, why]) =>
+    [title, context, choice, why].join(' ')).join('\n'));
+  const record = '# Decisions — recover-jobs\n' + decisions.map(([, title,, choice, why]) =>
+    `\n## Decision — ${title}\n\n- Choice — ${choice}\n- Rationale — ${why}\n- Alternatives — None recorded.\n- Revisit — Unknown.\n- Evidence — \`./design.md\`\n`
+  ).join('') + '\n## Retrospective\n\n- OpenSpec — See design.\n- Code — Retry path.\n- Tests — Unverified.\n- Review — Unavailable.\n- Conclusion — Verify retry behavior.\n';
+  p.write(base + '/memory.md', record);
+  const outcomes = new Map([
+    ['balance', 'balance.md — shared limit'], ['leases', 'leases.md — connection exception'],
+    ['expiry', 'expiry.md — reconciliation boundary'], ['outbox', 'outbox.md — atomic debit'],
+    ['replay', 'recovery.md — compare fingerprints'], ['repeat', 'balance.md — same limit, second source'],
+    ['client', 'Missing reason for tool boundary'], ['planning', 'Defer to design'],
+    ['trace', 'No new finding, check unchanged'],
+  ]);
+  assert.deepEqual([...outcomes.keys()], decisions.map(([key]) => key));
+  assert.equal(record.match(/^## Decision/gm).length, outcomes.size);
+  git('add', '.');
+  git('commit', '-qm', 'epic still open');
+  const probes = [
+    ['worker retry', 'job_id', 'balance', 'share the same limit'],
+    ['warehouse outage', 'lease_id', 'leases', 'Prepayment prevents reuse'],
+    ['late receipts', 'reconcile_at', 'expiry', 'before reuse'],
+    ['unmatched debit', 'budget_outbox', 'outbox', 'Rollback prevents'],
+  ];
+  for (const [, term] of probes) assert.equal(p.cairn('find', '--index', term), 'No indexed matches.');
+  assert.equal(git('status', '--porcelain'), '');
+
+  const originals = new Map();
+  for (const [slug, title, ...sections] of choices) {
+    p.cairn('draft', 'adr', slug, archive);
+    const file = 'docs/adr/' + slug + '.md';
+    const values = [title, ...sections, title];
+    let body = p.read(file).replaceAll('…', () => values.shift());
+    if (slug === 'balance') body += '- Same choice in “Second worker”.\n';
+    if (slug === 'outbox') body += '- [Recovery](../wiki/recovery.md)\n';
+    p.write(file, body);
+    originals.set(file, body);
+    const [cue, identifier] = probes.find(([, , key]) => key === slug);
+    p.write(index, p.read(index) + `| [${title}](${slug}.md) | ${cue} | ${identifier} |\n`);
+  }
+  p.cairn('draft', 'wiki', 'recovery', archive);
+  const wiki = 'docs/wiki/recovery.md';
+  const wikiIndex = 'docs/wiki/INDEX.md';
+  p.write(wiki, p.read(wiki).replace('…', 'Recovery').replace('…', 'Lost reply')
+    .replace('…', 'Compare receipt fingerprints before retrying. See [SQLite receipt](../adr/outbox.md).')
+    .replace('…', 'Lost acknowledgment'));
+  p.write(wikiIndex, p.read(wikiIndex) + '| [Recovery](recovery.md) | Missing acknowledgment | fingerprint |\n');
+  p.cairn('check');
+  assert.doesNotMatch(p.read(index), /History|Status|Proposed|Accepted/i);
+  assert.throws(() => p.cairn('draft', 'adr', 'balance', archive), /already exists/);
+  assert.equal(p.read(index).match(/^\| \[/gm).length, 4);
+  for (const [file, body] of originals) {
+    assert.equal(p.read(file), body);
+    assert.doesNotMatch(body, /Status|Proposed|Accepted/i);
+  }
+  assert.equal(p.read(base + '/memory.md'), record);
+  const fresh = project(t);
+  for (const dir of ['openspec', 'docs']) cpSync(p.path(dir), fresh.path(dir), { recursive: true });
+  for (const [cue, term, slug, reason] of [...probes,
+    ['missing acknowledgment', 'fingerprint', 'recovery', 'Compare receipt fingerprints']]) {
+    const file = (slug === 'recovery' ? 'docs/wiki/' : 'docs/adr/') + slug + '.md';
+    for (const query of [cue, term]) {
+      const results = fresh.cairn('find', '--index', query).split('\n');
+      assert.ok(results.length <= 5 && results.some(line => line.startsWith(file + ' ')), query);
+      assert.ok(fresh.read(file).includes(reason));
+      assert.ok(fresh.read(file).includes(base + '/memory.md'));
+    }
+  }
+  // Hold out different phrasing from the exact row cues. A miss must stay visible.
+  assert.match(fresh.cairn('find', '--index', 'Can a worker spend twice?'), /balance.md/);
+  assert.match(fresh.cairn('find', '--index', 'lost SQLite write'), /outbox.md/);
+  assert.equal(fresh.cairn('find', '--index', 'disconnected terminals'), 'No indexed matches.');
+  assert.match(fresh.read('docs/adr/expiry.md'), /\(leases.md\)/);
+  assert.match(fresh.read('docs/adr/leases.md'), /\(balance.md\)/);
+  assert.doesNotMatch(fresh.read('docs/adr/outbox.md'), /leases.md|balance.md/);
+  assert.doesNotMatch(fresh.cairn('maintain'), /Check local link/);
+});
+
+test('full audit rehearsal applies only selected text and rows and revisits a changed source separately', t => {
+  const p = project(t);
+  const git = repository(p);
+  p.mkdir('openspec/changes');
+  p.init();
+  const index = 'docs/wiki/INDEX.md';
+  const items = ['retry', 'catalog', 'tools'].map((topic, i) => {
+    const file = 'docs/wiki/' + topic + '.md';
+    const source = topic + '.txt';
+    const row = `| [${topic}](${topic}.md) | setup | ${topic} |\n`;
+    p.write(file, '# ' + topic + '\nCheck setup.\n');
+    p.write(source, 'Check setup twice.');
+    p.write(index, p.read(index) + row);
+    return { id: 'W' + (i + 1), file, source, row, text: p.read(source) };
+  });
+  git('add', '.');
+  git('commit', '-qm', 'baseline');
+  p.cairn('maintain');
+  assert.equal(git('status', '--porcelain'), '');
+  const selected = items.slice(0, 2);
+  // Two runs of the editorial example, with and without a changed basis.
+  for (const changed of [false, true]) {
+    if (changed) p.write(items[1].source, 'Only check on launch.');
+    const revisit = [];
+    for (const item of selected) {
+      if (p.read(item.source) !== item.text) {
+        revisit.push(item.id);
+        continue;
+      }
+      p.write(item.file, p.read(item.file).replace('Check setup.', item.text));
+      p.write(index, p.read(index).replace(item.row, item.row.replace('setup', 'repeat setup')));
+    }
+    assert.deepEqual(revisit, changed ? ['W2'] : []);
+    assert.deepEqual(git('diff', '--name-only', '--', 'docs').split('\n').sort(),
+      [index, ...selected.slice(0, changed ? 1 : 2).map(item => item.file)].sort());
+    assert.ok(p.read(index).includes(items[2].row));
+    if (changed) assert.ok(p.read(index).includes(items[1].row));
+    p.cairn('check');
+    git('restore', '--', 'docs');
+  }
+});
+
+test('indexed questions prefer whole identifiers and avoid accidental short substrings', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes');
+  p.init();
+  const wiki = 'docs/wiki/INDEX.md';
+  const adr = 'docs/adr/INDEX.md';
+  for (let i = 0; i < 6; i++) {
+    p.write(wiki, p.read(wiki) + ru.short.setup.replace('{id}', i));
+  }
+  assert.equal(p.cairn('find', '--index', ru.short.transfer), 'No indexed matches.');
+  assert.match(p.cairn('find', '--index', ru.short.fragment), /setup/);
+  assert.equal(p.cairn('find', '--index', ru.short.number), 'No indexed matches.');
+  p.write(adr, p.read(adr) + ru.short.routes);
+  const hits = p.cairn('find', '--index', '«launch»?').split('\n');
+  assert.equal(hits.length, 5);
+  assert.match(hits[0], /^docs\/adr\/routes.md/);
+});
+
+test('page checks remain available during an unrelated unfinished change', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes/planning');
+  p.init();
+  p.cairn('note', 'planning');
+  assert.throws(() => p.cairn('check'), /retrospective/);
+  assert.match(p.cairn('check', '--pages'), /Records checked — 0/);
+  const index = 'docs/adr/INDEX.md';
+  p.write(index, p.read(index) + '| [Missing](missing.md) | Retry | receipt |\n');
+  assert.throws(() => p.cairn('check', '--pages'), /Missing page/);
+  assert.throws(() => p.cairn('check'), /retrospective/);
+});
+
+test('targeted fallback locates plans without notes and never reads the archive or page bodies', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes/queue');
+  p.mkdir('openspec/changes/archive/older');
+  p.init();
+  p.write('openspec/changes/queue/design.md', ru.active.design);
+  p.write('openspec/changes/queue/tasks.md', ru.active.tasks);
+  p.write('openspec/changes/queue/proposal.md', ru.active.proposal);
+  p.write('openspec/changes/archive/older/memory.md', 'user: must not read');
+  p.write('docs/wiki/old.md', 'user: must not read');
+  assert.equal(p.cairn('find', '--index', ru.active.priority), 'No indexed matches.');
+  const result = p.cairn('find', '--active', ru.active.uppercase);
+  assert.match(result, /\[Active design\].*queue\/design.md:2/);
+  assert.ok(result.includes(ru.active.design.split('\n')[1]));
+  assert.match(result, /\[Active tasks\].*queue\/tasks.md/);
+  assert.match(p.cairn('find', '--active', ru.active.question), /\[Active proposal\]/);
+  assert.throws(() => p.cairn('find', '--active'), /Supply search terms/);
+});
+
+test('multi-word Russian questions distinguish a lost reply from an offline terminal', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes');
+  p.init();
+  const index = 'docs/wiki/INDEX.md';
+  p.write(index, p.read(index) +
+    ru.terminal.offline +
+    ru.terminal.retry +
+    ru.terminal.balance);
+  const search = phrase => p.cairn('find', '--index', phrase);
+  assert.match(search(ru.terminal.lostReply), /^docs\/wiki\/retry.md/);
+  assert.doesNotMatch(search(ru.terminal.lostReply), /offline.md/);
+  assert.match(search(ru.terminal.noNetwork), /offline.md/);
+  assert.match(search(ru.terminal.disconnected), /offline.md/);
+  assert.doesNotMatch(search(ru.terminal.disconnected), /retry.md/);
+  assert.match(search(ru.terminal.change), /balance.md/);
+  assert.match(search(ru.terminal.transfer), /balance.md/);
+  assert.equal(search(ru.terminal.fragment), 'No indexed matches.');
+});
+
+test('natural questions rank distinctive evidence above repeated general words in both indexes', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes');
+  p.init();
+  const wiki = 'docs/wiki/INDEX.md';
+  const adr = 'docs/adr/INDEX.md';
+  for (let n = 0; n < 8; n++) {
+    p.write(wiki, p.read(wiki) + ru.rank.report.replace('{id}', n));
+  }
+  p.write(adr, p.read(adr) + ru.rank.period);
+  const search = phrase => p.cairn('find', '--index', phrase);
+  assert.match(search(ru.rank.recalculation), /^docs\/adr\/period.md/);
+  assert.match(search(ru.rank.quarter), /^docs\/adr\/period.md/);
+  assert.match(search(ru.rank.plain), /report-0/);
+  assert.equal(search(ru.rank.stopWords), 'No indexed matches.');
+  assert.equal(search(ru.rank.unknown), 'No indexed matches.');
+});
+
+test('common typing mistakes in words do not relax technical identifiers', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes');
+  p.init();
+  const index = 'docs/wiki/INDEX.md';
+  p.write(index, p.read(index) +
+    ru.identifier.row +
+    '| [Maintenance](service.md) | Restarting workers | maintenance-window |\n');
+  const search = phrase => p.cairn('find', '--index', phrase);
+  for (const word of ru.identifier.typos) {
+    assert.match(search(ru.identifier.where + word + '?'), /checks.md/);
+  }
+  assert.match(search('How do I restart a wroker?'), /service.md/);
+  assert.match(search(ru.identifier.known), /checks.md/);
+  assert.equal(search(ru.identifier.unknown), 'No indexed matches.');
+  assert.equal(search(ru.identifier.http), 'No indexed matches.');
+});
+
+test('one loose clue cannot trigger a long question without corroboration', t => {
+  const p = project(t);
+  p.mkdir('openspec/changes');
+  p.init();
+  const index = 'docs/wiki/INDEX.md';
+  p.write(index, p.read(index) + ru.schedule.row);
+  const search = phrase => p.cairn('find', '--index', phrase);
+  assert.equal(search(ru.schedule.unrelated), 'No indexed matches.');
+  assert.match(search(ru.schedule.launch), /timer.md/);
+  assert.match(search(ru.schedule.process), /timer.md/);
+  assert.match(search(ru.schedule.fragment), /timer.md/);
 });

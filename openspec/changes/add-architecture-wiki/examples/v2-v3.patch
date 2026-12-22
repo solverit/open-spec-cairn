@@ -1,0 +1,17 @@
+--- a/docs/wiki/architecture.md
++++ b/docs/wiki/architecture.md
+@@ -20,2 +20 @@
+-| Orders | Billing | Synchronous HTTP stub by default | POST /charge | [post](../../src/http.mjs) |
+-| Orders | Bus | Asynchronous with `--events` | order.created | [create](../../src/orders.mjs) |
++| Orders | Bus | Asynchronous | order.created | [create](../../src/orders.mjs) |
+@@ -26,2 +25 @@
+-  Orders -->|default POST /charge| Billing
+-  Orders -->|--events order.created| Bus
++  Orders -->|order.created| Bus
+@@ -34,2 +32 @@
+-2. By default, Orders calls post, which passes the order to charge.
+-3. With `--events`, Orders publishes order.created. The bus calls consume, which calls charge.
++2. Orders publishes order.created. The bus calls consume, which calls charge.
+@@ -39 +36 @@
+-Run `node src/main.mjs` and repeat with `--events`. Check that orders and payments contain ID 7. All calls are local. Network and external storage were outside the test scope.
++Run `node src/main.mjs`. Check that orders and payments contain ID 7. All calls are local. Network and external storage were outside the test scope.

@@ -1,6 +1,6 @@
 # From the first decision to the next task
 
-**English** · [Русский](guide.ru.md)
+**English** · [Russian](guide.ru.md)
 
 [Home](../README.md) · [Install](../INSTALL.md) · [Commands](commands.md)
 
@@ -11,7 +11,7 @@ Imagine a team running a product catalog. They want product pages to load faster
 The prompts below work without the Cairn CLI. You can also follow the steps in your editor. Start by finding earlier caching decisions.
 
 ```text
-Search matching lines in docs/wiki/INDEX.md and docs/adr/INDEX.md for Redis and caching. Read only relevant sections of up to five pages first. Follow the Search instructions in openspec/cairn/README.md if more evidence is needed. Cite sources and conditions for revisiting the decision.
+Why does another instance still show an old price? Follow Search in openspec/cairn/README.md using ordinary file search. Check docs/wiki/INDEX.md and docs/adr/INDEX.md. Cite the applicable check and the original reason if documented.
 ```
 
 Use the two indexes to locate the relevant wiki pages and architecture decision records (ADRs). Check current notes and follow archive links for evidence. If an index is missing or stale, search for short matches in filenames and contents. If nothing matches, go ahead with the task. If you find an old decision, compare it with the current code. The architecture may have changed.
@@ -68,7 +68,7 @@ Record the OpenSpec requirements, code, tests, review feedback and conclusion. H
 Use only actual results from your project. If you skipped the tests, record that. Now check the fields and evidence paths.
 
 ```text
-Check each field against the templates and open each evidence path. Report missing information and unresolved questions before archiving.
+Check every Evidence path in the working tree and Git index before and after the move. Check incoming wiki and ADR links. Report gaps before archiving.
 ```
 
 Archive the change using your usual OpenSpec workflow. The note moves with the rest of the change, so `./design.md` still points to the right file.
@@ -78,10 +78,10 @@ Archive the change using your usual OpenSpec workflow. The note moves with the r
 A second change tackles cache invalidation. When the feature is complete, the team decides to document how to check for stale product data. Update the existing wiki page if there is one. To create a page, use the actual directory names under `openspec/changes/archive/`.
 
 ```text
-Use openspec/cairn/templates/wiki.md to draft docs/wiki/catalog-cache.md. Link the archived records for cache-catalog and invalidate-cache. Update the matching row in docs/wiki/INDEX.md.
+Before editing, show a chat table with one outcome per decision. Consider wiki and ADR independently. Use openspec/cairn/templates/wiki.md to draft docs/wiki/catalog-cache.md. Link the archived records for cache-catalog and invalidate-cache. Update the matching row in docs/wiki/INDEX.md.
 ```
 
-Check that the agent linked both notes. Explain when the guidance applies and how to reproduce the check. If the decision shapes several services, use the [ADR template](../openspec/cairn/templates/adr.md) to draft `docs/adr/local-cache.md`. Cover the reasons, consequences and conditions for revisiting the decision. Avoid duplicating the same information in both places.
+Link both notes. Show the replica check in the wiki. The recorded reason for choosing a process cache can support a separate [ADR](../openspec/cairn/templates/adr.md) in `docs/adr/local-cache.md`. Link them both ways. A proposed switch to Redis belongs in the design. Code using Redis alone cannot explain the switch. Once a choice and its reason are documented, a new ADR can link the first and describe exactly what changed. Keep both in the topic table. A command rename affects the wiki alone.
 
 In `docs/wiki/INDEX.md`, the entry for this page might look like the row below. Use the same format in `docs/adr/INDEX.md` for an ADR. Keep each row next to its page in the same commit.
 
@@ -114,6 +114,24 @@ Ask the agent to run [Maintain](../openspec/cairn/README.md#maintain) for the ca
 > Update the price on A. The next read on A must show the new price. On B, measure how long the old price remains visible. Only the single-process case has been verified.
 
 The shorter version keeps the distinction between an observed result and an open question. The proposal should include both original source links. Ask for the diff after approving that item. Verify the links and keep both original ADRs if the notes refer to different decisions.
+
+## 7. Trace an order to payment
+
+> Build a current architecture overview from code for the local profile. Show the draft and wiki row first without writing.
+
+On a project with no previous changes, [Bootstrap](../openspec/cairn/skills/cairn-architecture/SKILL.md) can trace Orders through the HTTP client to Billing. Check the client, receiver and startup configuration. Ask to save the verified map. Start at `docs/wiki/INDEX.md` and follow the row to `architecture.md`. A page made from the [template](../openspec/cairn/templates/architecture.md) opts its stated scope into Sync through its two markers. Existing hand-written pages need approval before adoption.
+
+Suppose `extract-billing` adds an event path. An agent archive runs Sync before ordinary epic synthesis can pause. Verify both the HTTP fallback and the flag that enables `order.created`. Once the fallback is removed, only the event should remain in the table and diagram. A button label change needs no map edit.
+
+A direct terminal archive skips agent actions. Completion can also repeat or follow skipped spec sync. Use the actual ID and check reported gaps. No second archive is needed.
+
+> Sync architecture from the archived change extract-billing. Check the current handler and show the diff.
+
+Expect one of `updated`, `unchanged`, `bootstrap-needed`, `partial` or `blocked`. For unknown scope request a targeted review.
+
+> Audit the payment architecture against code. Report only.
+
+If A1 is a stale link and A2 an undocumented worker, ask **“Apply A1 only and repeat the audit.”** Check that A2 remains open. A changed source requires a fresh proposal. In a new chat ask **“How does an order reach payment and where can I verify the handler?”** Look for current registration and routing evidence.
 
 ## What to record
 

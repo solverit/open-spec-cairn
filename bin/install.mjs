@@ -9,6 +9,7 @@ const { actions, triggers } = parse(
 ).lifecycle;
 const files = [
   'README.md', 'README.ru.md', 'skills/cairn-maintain/SKILL.md',
+  'skills/cairn-architecture/SKILL.md', 'templates/architecture.md',
   'templates/decision.md', 'templates/retrospective.md', 'templates/wiki.md', 'templates/adr.md', 'templates/index.md',
 ];
 const reminder = readFileSync(new URL('../integration/agent-instructions.md', import.meta.url), 'utf8').trimEnd();
@@ -32,7 +33,10 @@ function mergeReminder(file, source) {
       source[to - 1] !== '\n' || !/^(?:\r?\n|$)/.test(source.slice(to + end.length))) {
     throw Error(`Invalid or duplicate Cairn markers in ${file}. Check the start and end lines.`);
   }
-  return source.slice(0, from) + block + source.slice(to + end.length);
+  if (source.slice(from, to + end.length).replaceAll('\r\n', '\n') !== reminder.replaceAll('\r\n', '\n')) {
+    throw Error(`Reminder conflict in ${file}. Compare local edits with the original release before updating OpenSpec Cairn.`);
+  }
+  return source;
 }
 
 function mergeConfig(source) {
@@ -108,6 +112,7 @@ export function install(dryRun) {
   exists('openspec/cairn/templates', true);
   exists('openspec/cairn/skills', true);
   exists('openspec/cairn/skills/cairn-maintain', true);
+  exists('openspec/cairn/skills/cairn-architecture', true);
   for (const file of files) {
     const path = 'openspec/cairn/' + file;
     const data = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -123,12 +128,11 @@ export function install(dryRun) {
     if (!exists(file)) additions.set(file, index.replace('<kind>', label));
   }
   const updates = new Map();
-  for (const file of ['AGENTS.md', 'CLAUDE.md']) {
-    const present = exists(file);
-    const source = present ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(file)) : '';
-    const merged = mergeReminder(file, source);
-    if (merged !== source) (present ? updates : additions).set(file, merged);
-  }
+  const instructions = 'AGENTS.md';
+  const present = exists(instructions);
+  const source = present ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(instructions)) : '';
+  const merged = mergeReminder(instructions, source);
+  if (merged !== source) (present ? updates : additions).set(instructions, merged);
   if (next !== original) (configs.length ? updates : additions).set(config, next);
   for (const path of additions.keys()) console.log('+', path);
   for (const path of updates.keys()) console.log('~', path);

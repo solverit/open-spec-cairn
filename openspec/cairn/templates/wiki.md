@@ -10,4 +10,4 @@
 
 ## Sources
 
-- [<archive>](../../openspec/changes/archive/<archive>/memory.md)
+- … — [<archive>](../../openspec/changes/archive/<archive>/memory.md)

@@ -1,6 +1,6 @@
 {
   "name": "open-spec-cairn",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Git-backed engineering memory for OpenSpec lifecycle actions",
   "type": "module",
   "license": "MIT",
@@ -34,6 +34,8 @@
     "openspec/cairn/templates/decision.md",
     "openspec/cairn/templates/retrospective.md",
     "openspec/cairn/templates/wiki.md",
+    "openspec/cairn/templates/architecture.md",
+    "openspec/cairn/skills/cairn-architecture/SKILL.md",
     "openspec/cairn/templates/index.md",
     "openspec/cairn/templates/adr.md"
   ],

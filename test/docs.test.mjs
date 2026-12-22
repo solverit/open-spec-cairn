@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, posix } from 'node:path';
 
 const read = file => readFileSync(file, 'utf8');
@@ -13,6 +13,17 @@ const isRussian = file => file.endsWith('.ru.md');
 const translation = file => isRussian(file)
   ? file.replace(/\.ru\.md$/, '.md')
   : file.replace(/\.md$/, '.ru.md');
+
+// Look up translated sections by their counterpart in the English guide.
+function section(file, title) {
+  const split = path => read(path).split(/^## /m).slice(1);
+  const original = split(isRussian(file) ? translation(file) : file);
+  const localized = split(file);
+  assert.equal(localized.length, original.length, file);
+  const i = original.findIndex(block => block.startsWith(title + '\n'));
+  assert.ok(i >= 0, title);
+  return localized[i];
+}
 
 test('both installation guides ship with matching release prompts', () => {
   const github = new URL(pkg.homepage).pathname;
@@ -36,17 +47,15 @@ test('the installed reminder leads to versioned, agent-only updates in both lang
   for (const suffix of ['.md', '.ru.md']) {
     const home = read('README' + suffix);
     const guide = read('openspec/cairn/README' + suffix);
-    const install = read('INSTALL' + suffix);
-    const ru = suffix === '.ru.md';
-    const update = ru ? 'Обновление установленного плагина' : 'Update an existing installation';
+    const instructions = section('INSTALL' + suffix, 'Update an existing installation');
+    const update = instructions.split('\n')[0];
     assert.ok(home.includes('\nUpdate OpenSpec Cairn.\n'));
     assert.ok(home.includes('Update OpenSpec Cairn from the provided ZIP.'));
     assert.ok(guide.includes('**OpenSpec Cairn ' + tag + '**'));
-    assert.ok(guide.includes(ru ? '## Обновление\n' : '## Update\n'));
+    assert.ok(section('openspec/cairn/README' + suffix, 'Update').includes(update));
     assert.ok(guide.includes(`https://api.github.com/repos${github}/releases/latest`));
     assert.ok(guide.includes(`https://raw.githubusercontent.com${github}/<tag>/INSTALL${suffix}`));
     assert.ok(guide.includes(update));
-    const instructions = install.split('## ' + update + '\n')[1].split('\n## ')[0];
     for (const item of ['**' + tag + '**', 'docs/wiki/', 'docs/adr/', 'openspec/changes/']) {
       assert.ok(instructions.includes(item), item);
     }
@@ -57,7 +66,7 @@ test('each page links directly to its translation below the title', () => {
   for (const file of pages) {
     const other = translation(file);
     assert.ok(files.has(other), `Missing ${other}`);
-    const link = isRussian(file) ? '[English]' : '[Русский]';
+    const link = isRussian(file) ? '[English]' : '[Russian]';
     assert.ok(read(file).split('\n')[2].includes(`${link}(${basename(other)})`), file);
   }
 });
@@ -111,7 +120,7 @@ test('both guides preserve English template structure while allowing localized c
 
 test('base instructions are complete and never invoke the optional CLI', () => {
   const artifacts = [...files].filter(f => f.startsWith('openspec/cairn/'));
-  assert.equal(artifacts.length, 8);
+  assert.equal(artifacts.length, 10);
   for (const path of artifacts) {
     assert.ok(path.endsWith('.md'));
     for (const install of ['INSTALL.md', 'INSTALL.ru.md']) assert.ok(read(install).includes(path));
@@ -131,9 +140,72 @@ test('both installation paths use the same short English reminder outside OpenSp
   for (const suffix of ['.md', '.ru.md']) {
     const install = read('INSTALL' + suffix);
     assert.ok(install.includes(reminder));
-    for (const name of ['AGENTS.md', 'CLAUDE.md']) {
-      assert.ok(read('README' + suffix).includes(name));
-      assert.ok(install.includes(name));
+    assert.ok(read('README' + suffix).includes('AGENTS.md'));
+    const connect = install.split('## 3.')[1].split('## 4.')[0];
+    assert.match(connect, /AGENTS\.md/);
+    assert.doesNotMatch(connect, /CLAUDE\.md/);
+    assert.doesNotMatch(install.split('## ').at(-1), /CLAUDE\.md/);
+  }
+});
+
+test('ordinary chat and recall both lead to file search across the two indexes', () => {
+  const block = read(reminder);
+  assert.ok(read('AGENTS.md').includes(block));
+  assert.match(block, /missing detail/);
+  assert.match(block, /natural-language questions[\s\S]*“Search”/);
+  for (const entry of [block, read('integration/lifecycle.yaml').split('cairn-capture:')[0]]) {
+    assert.match(entry, /ordinary file search/);
+    assert.match(entry, /symptom and a technical synonym/);
+    assert.match(entry, /docs\/wiki\/INDEX.md.*docs\/adr\/INDEX.md/);
+    assert.match(entry, /five pages/);
+  }
+  for (const file of ['openspec/cairn/README.md', 'openspec/cairn/README.ru.md']) {
+    const body = section(file, 'Search');
+    const terms = ['openspec/specs/', 'openspec/changes/archive/', 'proposal.md', 'docs/wiki/INDEX.md', 'docs/adr/INDEX.md'];
+    if (!isRussian(file)) terms.push('up to five pages total', 'Never infer intent from implementation', 'focused question');
+    else assert.match(body, /\*\*[^*]*\b5\b[^*]*\*\*/);
+    for (const term of terms) assert.ok(body.includes(term), file + ' ' + term);
+    assert.equal(body.match(/^### /gm).length, 4);
+  }
+});
+
+test('installed guidance distinguishes evidence, independent outcomes and editorial review', () => {
+  for (const [file, patterns] of [
+    ['README.md', [/ADRs have no status/, /one row per decision/, /independently/, /direct evidence of both choice and reason/,
+      /Only the wiki uses History/, /Before moving and again/, /return only A1/]],
+    ['README.ru.md', [/templates\/adr.md/, /templates\/wiki.md/, /cache-catalog.*local-cache.md/,
+      /History/, /Evidence.*Git/, /W1.*W2.*A1.*W1.*A1.*W2/]],
+    ['skills/cairn-maintain/SKILL.md', [/missing memory.md/, /Before opening new pages/, /original constraint/,
+      /only affected items/, /Wiki History only/, /independent paraphrases/]],
+  ]) {
+    const body = read('openspec/cairn/' + file);
+    for (const pattern of patterns) assert.match(body, pattern, file);
+    assert.doesNotMatch(body, /check ADR status|mark the status|accepted replacement/i);
+  }
+  assert.ok(read('openspec/config.yaml').endsWith(read('integration/lifecycle.yaml')));
+});
+
+test('Cyrillic is confined to translated guides and Russian search data', () => {
+  const allowed = new Set([...pages.filter(isRussian), 'test/fixtures/search/ru.json']);
+  const check = file => {
+    if (!allowed.has(file)) assert.doesNotMatch(read(file), /\p{Script=Cyrillic}/u, file);
+  };
+  for (const file of ['AGENTS.md', 'package.json', 'package-lock.json', ...files]) check(file);
+  for (const dir of ['.github', 'bin', 'docs', 'integration', 'openspec', 'scripts', 'test']) {
+    for (const name of readdirSync(dir, { recursive: true })) {
+      if (/\.(md|[cm]?js|sh|json|ya?ml|txt|patch)$/.test(name)) check(posix.join(dir, name));
+    }
+  }
+});
+
+test('both editions use the same English prompts in quotes and callouts', () => {
+  for (const file of ['README.md', 'docs/guide.md', 'openspec/cairn/README.md']) {
+    const localized = read(translation(file));
+    const prompts = [...read(file).matchAll(/^> (.+\?|Review our caching.*|Build a current.*|Sync architecture.*|Audit the payment.*)$|“([^”]+[.?])”/gm)];
+    assert.ok(prompts.length >= (file.startsWith('openspec/') ? 1 : 5));
+    for (const [, block, inline] of prompts) {
+      const phrase = block ? '> ' + block : '“' + inline + '”';
+      assert.ok(localized.includes(phrase), phrase);
     }
   }
 });

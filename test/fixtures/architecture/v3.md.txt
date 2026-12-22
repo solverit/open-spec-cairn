@@ -1,0 +1,41 @@
+<!-- cairn:architecture:start -->
+# Checkout architecture
+
+## When to use this
+
+Changing the order payment flow from Orders to Billing in the local profile.
+
+## Components
+
+| Component | Responsibility | Data access | Evidence |
+| --- | --- | --- | --- |
+| Orders | Creates orders | Writes the ID to orders | [create](../../src/orders.mjs) |
+| Billing | Handles payments | Writes the ID to payments | [charge](../../src/billing.mjs) |
+| Bus | Routes events to handlers | Stores routes in memory | [subscribe and publish](../../src/bus.mjs) |
+
+## Interactions
+
+| From | To | Mechanism | Contract | Evidence |
+| --- | --- | --- | --- | --- |
+| Orders | Bus | Asynchronous | order.created | [create](../../src/orders.mjs) |
+| Bus | Billing | Subscriber call | order.created | [consume](../../src/consumer.mjs) |
+
+```mermaid
+flowchart LR
+  Orders -->|order.created| Bus
+  Bus -->|consume| Billing
+```
+
+## Key flows
+
+1. Orders stores the order ID in memory.
+2. Orders publishes order.created. The bus calls consume, which calls charge.
+
+## Limitations and verification
+
+Run `node src/main.mjs`. Check that orders and payments contain ID 7. All calls are local. Network and external storage were outside the test scope.
+
+## Sources
+
+- [Startup, consume registration and result](../../src/main.mjs)
+<!-- cairn:architecture:end -->

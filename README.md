@@ -1,6 +1,6 @@
 # OpenSpec Cairn
 
-**English** · [Русский](README.ru.md)
+**English** · [Russian](README.ru.md)
 
 **Keep the reasons behind engineering decisions alongside your code.** Cairn adds project memory to [OpenSpec](https://github.com/Fission-AI/OpenSpec) using plain Markdown in Git.
 
@@ -47,10 +47,10 @@ That gives the team a concrete test for the second replica. Update a price throu
 Open your project in Codex, Claude Code or OpenCode and send your agent this message.
 
 ```text
-Install OpenSpec Cairn in this project using https://raw.githubusercontent.com/solverit/open-spec-cairn/v0.1.0/INSTALL.md and verify the installation.
+Install OpenSpec Cairn in this project using https://raw.githubusercontent.com/solverit/open-spec-cairn/v0.3.0/INSTALL.md and verify the installation.
 ```
 
-**For offline installation**, download [`open-spec-cairn-0.1.0.zip`](https://github.com/solverit/open-spec-cairn/releases/download/v0.1.0/open-spec-cairn-0.1.0.zip) in advance. Attach the ZIP or give the agent its local path and send this message.
+**For offline installation**, download [`open-spec-cairn-0.3.0.zip`](https://github.com/solverit/open-spec-cairn/releases/download/v0.3.0/open-spec-cairn-0.3.0.zip) in advance. Attach the ZIP or give the agent its local path and send this message.
 
 ```text
 Install OpenSpec Cairn in this project from the ZIP I provided. Read INSTALL.md inside the archive, follow its instructions and verify the installation.
@@ -68,7 +68,7 @@ In a project with Cairn installed, send your coding agent this message.
 Update OpenSpec Cairn.
 ```
 
-The reminder in `AGENTS.md` and `CLAUDE.md` points to the [update instructions](openspec/cairn/README.md#update). The agent checks the latest stable GitHub Release only when asked. It reports the installed and target versions, skips an up-to-date installation and stops before writing if local edits conflict. Your wiki, ADRs, indexes and change records stay untouched.
+The reminder in `AGENTS.md` points to the [update instructions](openspec/cairn/README.md#update). The agent checks the latest stable GitHub Release only when asked. It reports the installed and target versions, skips an up-to-date installation and stops before writing if local edits conflict. Your wiki, ADRs, indexes and change records stay untouched.
 
 For offline use or an older preview, provide the new base ZIP and send this message.
 
@@ -76,26 +76,28 @@ For offline use or an older preview, provide the new base ZIP and send this mess
 Update OpenSpec Cairn from the provided ZIP. Follow the update instructions in INSTALL.md inside the archive.
 ```
 
-Repeating installation restores missing files and refreshes the marked reminders. It stops on conflicting plugin files or actions. [See how updates preserve local edits](INSTALL.md#update-an-existing-installation).
+Repeating installation restores missing files and refreshes the marked reminder. It stops on conflicting plugin files or actions. [See how updates preserve local edits](INSTALL.md#update-an-existing-installation).
 
 ## The Model
 
-Each OpenSpec change keeps its own history. When a lesson applies across changes, the team can share it in the wiki or an architecture decision record (ADR). All records live alongside the code as Markdown files in your project's Git repository.
+Each OpenSpec change keeps its own history. When a lesson applies across changes, the team can share it in the wiki, an architecture decision record (ADR) or both. All records live alongside the code as Markdown files in your project's Git repository.
 
 | What do you want to know? | Path from the project root | What you'll find |
 | --- | --- | --- |
 | What have we tried so far? | **Working notes**<br>`openspec/changes/<id>/memory.md` | Choices, rejected alternatives, experiments and open questions for the active change. |
 | Why did we make that choice at the time? | **Archive**<br>`openspec/changes/archive/<date>-<id>/memory.md` | The original notes, links to evidence and a retrospective covering what the team verified and what remains uncertain. |
 | How do we do this today? | **Wiki**<br>`docs/wiki/<topic>.md` | A reusable practice, when it applies and how to check the result. |
-| Which architectural decision applies now? | **ADRs**<br>`docs/adr/<topic>.md` | The decision's status, rationale, trade-offs, consequences and conditions for revisiting it. |
+| Why did we choose this architecture then? | **ADR**<br>`docs/adr/<topic>.md` | One decision already made, its context, rationale, consequences and sources. |
 
-When you archive a change, **`memory.md` moves with it**. A reference such as `./design.md` still works because both files move together. Wiki pages and ADRs link back to the archived notes so you can trace a conclusion across several changes.
+When you archive a change, **`memory.md` moves with it**. A reference such as `./design.md` still works because both files move together. Synthesized lessons and ADRs link back to the archived notes so you can trace a conclusion across several changes. Current architecture can cite code directly.
 
 In the catalog example, the **archive** explains why one instance made a local cache practical. The **wiki** could describe how to test for stale prices across replicas. If the team later adopts a shared cache, an **ADR** can explain what changed and why the extra service is now worth running. The original decision stays in the archive.
 
 ## How the agent finds relevant knowledge
 
 **Opening a project doesn’t make Cairn send the whole wiki to the model.** Before planning or applying an OpenSpec change, the agent gets a short search instruction. It looks for matching lines in `docs/wiki/INDEX.md` and `docs/adr/INDEX.md`. Each row links to one page and describes when it’s useful.
+
+In an ordinary chat the agent uses its own file search. It tries a symptom in the user’s words and a term for the underlying operation, then combines the matches. A question about stale prices might lead to “invalidation”. The agent verifies that the page covers the right case and checks the evidence before answering. This works without installing the optional CLI.
 
 Imagine asking the agent to add a second catalog replica. Here are three example rows from the two indexes.
 
@@ -117,11 +119,11 @@ Open a fresh chat in the project and ask a question in your own words.
 
 > Why did we rule out Redis for the catalog?
 
-The base installer puts a [short reminder](integration/agent-instructions.md) in both `AGENTS.md` and `CLAUDE.md` at the project root. An agent that reads either file knows where to look, even if you never run an OpenSpec command. The reminder includes the two index paths. The agent reads matching rows and page sections on demand.
+The base installer puts a [short reminder](integration/agent-instructions.md) in `AGENTS.md` at the project root. An agent that reads this file knows where to look, even if you never run an OpenSpec command. The reminder includes the two index paths. The agent reads matching rows and page sections on demand.
 
 For the catalog question, the agent should look up the relevant decision, cite its sources and flag any missing evidence. For “What is Redis?” it can skip the project search. A follow-up can reuse earlier findings while the sources are unchanged.
 
-This relies on your agent loading project instructions. If it skips a lookup, [try the explicit search prompt](docs/guide.md#1-look-up-earlier-decisions). Asking a question in chat does not start an OpenSpec change or save the conversation.
+This relies on your agent loading `AGENTS.md`. [Claude Code](https://code.claude.com/docs/en/memory#agentsmd) supports it directly from v2.1.277. Project instructions specific to Claude can take precedence. Check `/memory` and the Project instructions setting in `/config`. If it skips a lookup, [try the explicit search prompt](docs/guide.md#1-look-up-earlier-decisions). Asking a question in chat does not start an OpenSpec change or save the conversation.
 
 ## The Knowledge Is Yours
 
@@ -129,7 +131,11 @@ This relies on your agent loading project instructions. If it skips a lookup, [t
 
 Your team decides what stays current. If the catalog switches to a shared cache, you can update the wiki yourself or ask an agent to draft the change. Review the diff alongside the code and keep the original reasoning in the archive.
 
-The plugin keeps its guides, maintenance skill and templates in `openspec/cairn/`. You can [remove Cairn](INSTALL.md#disable-cairn) without touching `docs/wiki/`, `docs/adr/` or the change history in `openspec/changes/`. If you used an earlier preview, [move your pages first](INSTALL.md#upgrading-from-a-preview).
+The plugin keeps its guides, skills and templates in `openspec/cairn/`. You can [remove Cairn](INSTALL.md#disable-cairn) without touching `docs/wiki/`, `docs/adr/` or the change history in `openspec/changes/`. If you used an earlier preview, [move your pages first](INSTALL.md#upgrading-from-a-preview).
+
+## Current architecture
+
+Ask **“Build a current architecture overview from code in the Cairn wiki.”** Installation leaves discovery to you. Start with a preview or a single subsystem if needed. The [walkthrough](docs/guide.md#7-trace-an-order-to-payment) shows how to verify the route, recover a missed Sync and select Audit fixes.
 
 ## How it works
 
@@ -138,13 +144,14 @@ The plugin keeps its guides, maintenance skill and templates in `openspec/cairn/
 | Before planning | Finds related decisions, constraints and ways to verify them. |
 | During implementation | Records the reasons for a choice, rejected alternatives and experiments in `memory.md`. |
 | Before archiving | Compares the notes with the requirements, code, tests and review. Flags unanswered questions. |
-| After a feature or epic | Updates the wiki with reusable practices and drafts an ADR for significant architectural decisions. |
+| After each agent archive | Runs Architecture Sync for managed scopes, including during an epic. Suggests Bootstrap if coverage is missing. |
+| After a feature or epic | Reports an outcome for each decision. Independently considers wiki guidance and an ADR for each evidenced architectural choice. |
 | **Maintain** | Reviews the affected topics after synthesis and reports what could be corrected or condensed. |
 
 If there is nothing new to record, skip the document. Review notes in Git with the rest of the change. Any Markdown editor can read them. No separate server or database is required.
 
 > [!IMPORTANT]
-> OpenSpec gives instructions to the agent. Running `openspec archive` directly in a terminal skips the agent’s retrospective, synthesis and maintenance checks. [Review the notes](openspec/cairn/README.md#review) before running the command, then [summarize the findings](openspec/cairn/README.md#synthesis) and [review affected topics](openspec/cairn/README.md#maintain).
+> OpenSpec gives instructions to the agent. Running `openspec archive` directly in a terminal skips the agent’s retrospective, Architecture Sync, synthesis and maintenance checks. [Review the notes](openspec/cairn/README.md#review) before running the command, then [summarize the findings](openspec/cairn/README.md#synthesis) and [review affected topics](openspec/cairn/README.md#maintain).
 
 ## Keeping Knowledge Healthy
 
@@ -165,17 +172,17 @@ A review of the catalog might produce these proposals.
 | ID | Finding | Proposed action |
 | --- | --- | --- |
 | W1 | Three pages repeat the same price check. | Keep one procedure with a separate step for testing two replicas. Link every original source. |
-| A1 | Two ADRs explain different caching decisions. | Summarize the trade-offs in the wiki. Keep both decisions active unless the team has accepted a replacement. |
+| A1 | Two ADRs explain different caching decisions. | Compare the trade-offs in the wiki and link both records. |
 
 Reply with the IDs you approve. For example, “Apply W1 only and show me the diff.” The agent keeps reasons, rejected alternatives, failed experiments, open questions and conditions for revisiting the decision. It verifies the result against code, specifications, tests and available reviews.
 
-**Original ADRs and archived OpenSpec records stay intact.** A confirmed replacement gets a link in the index’s `History` table. The original file stays at its current path. Ordinary index searches surface the current page. Full-text search can still recover the older decision.
+**Original ADRs and archived OpenSpec records stay intact.** Every ADR remains directly searchable. A new ADR explains why an earlier decision changed and which part changed. Only the wiki uses `History` to redirect readers from consolidated articles.
 
 See a [worked example of wiki compaction](docs/guide.md#6-compact-a-wiki-page). For a full review, ask “Audit the entire knowledge base and show me the remaining groups.” Nothing runs on a timer. See the [maintenance workflow](openspec/cairn/README.md#maintain) and the [optional CLI audit](docs/commands.md#maintenance).
 
 ## What gets installed
 
-The agent merges [lifecycle actions](integration/lifecycle.yaml) into your project configuration and copies the [agent guide](openspec/cairn/README.md) in both languages along with five Markdown templates and the Maintain skill. It creates any missing indexes and updates only the marked Cairn block in each project instruction file. New contributors get them when they clone the project.
+The agent merges [lifecycle actions](integration/lifecycle.yaml) into your project configuration and copies the [agent guide](openspec/cairn/README.md) in both languages along with six Markdown templates and the Maintain and Architecture skills. It creates any missing indexes and updates only the marked Cairn block in `AGENTS.md`. New contributors get them when they clone the project.
 
 **[Optional CLI](docs/commands.md)** automates installation, terminal searches and CI checks. You can run it separately without changing the base installation.
 

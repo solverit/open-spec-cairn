@@ -33,11 +33,15 @@ An installed project MUST direct an agent to a versioned update procedure on exp
 - **THEN** the agent explains the result and leaves the project unchanged
 
 ### Requirement: Project knowledge in ordinary chats
-Both installation paths MUST place one English reminder in each root instruction file, `AGENTS.md` and `CLAUDE.md`. The reminder MUST direct agents to the wiki and ADR indexes for project-specific questions without requiring an OpenSpec command or embedding project records.
+Both installation paths MUST place one English reminder in the root `AGENTS.md` only. Other agent instruction files MUST remain untouched during installation, updates and removal. The reminder MUST direct agents to the wiki and ADR indexes for project-specific questions without requiring an OpenSpec command or embedding project records.
 
 #### Scenario: Existing team guidance
 - **WHEN** a team installs Cairn again after editing instructions outside its marked block
-- **THEN** the installer updates only the marked block and retains the surrounding instructions in each file
+- **THEN** the installer updates only the marked block and retains the surrounding instructions in `AGENTS.md`
+
+#### Scenario: Older installation with a second reminder
+- **WHEN** a team updates from a release that also used `CLAUDE.md`
+- **THEN** the update acts on `AGENTS.md` alone, even if the second file is missing or locally changed
 
 #### Scenario: Invalid block
 - **WHEN** the installer finds incomplete, reversed or duplicate reminder markers
@@ -50,9 +54,28 @@ The agent SHALL search wiki pages, ADRs, active changes and archived records for
 - **WHEN** an agent begins a task with many documents available
 - **THEN** it searches matching rows in `docs/wiki/INDEX.md` and `docs/adr/INDEX.md`, initially reads relevant sections of at most five pages in total and consults archives only for specific evidence
 
+#### Scenario: Natural-language questions
+- **WHEN** a contributor describes a symptom in ordinary language
+- **THEN** the agent combines results across phrasings under the same five-page limit and verifies that the page answers the actual question
+- **AND** indexed CLI search ranks distinctive clues across both indexes without reading page bodies or applying topic-specific synonym lists
+
+#### Scenario: Ordinary chat with the base installation
+- **WHEN** a contributor asks about current behavior or the reason for a decision without invoking any command
+- **THEN** the installed instructions guide the agent to search both indexes with ordinary file tools using the symptom and a technical term while preserving the distinguishing condition
+- **AND** the agent checks current behavior against requirements, code or tests and checks motives against the original decision, reporting missing evidence
+
+#### Scenario: Similar rows with different rules
+- **WHEN** search returns similar decisions with different scopes
+- **THEN** the agent narrows matches by distinguishing conditions before selecting pages and checks that the evidence applies
+- **AND** if the question omits the decisive condition the agent requests clarification or explains the supported cases separately
+
 #### Scenario: Partial index
 - **WHEN** the current indexes do not provide enough context
 - **THEN** the agent uses targeted searches by filename, identifier or snippet and avoids loading the entire collection
+
+#### Scenario: Pending design without notes
+- **WHEN** an index search cannot answer a question about a plan
+- **THEN** the agent checks matching active proposals, designs and tasks even without memory.md and distinguishes unselected options from decisions
 
 #### Scenario: New contributor
 - **WHEN** a contributor searches a fresh checkout for a term from a rejected alternative
@@ -65,16 +88,45 @@ The agent MUST record significant decisions in the change, distinguish rejected 
 - **WHEN** a record is incomplete or points to a missing local source
 - **THEN** validation reports the affected record and exits with an error
 
+#### Scenario: Moving evidence
+- **WHEN** a note moves with its change
+- **THEN** the agent checks each Evidence path before and after the move relative to the note for ./ and otherwise to the project root, distinguishes working files from Git inclusion and checks inbound links
+- **AND** an optional check reports phase, decision and path separately and distinguishes later removal from absence at archiving when history permits, without executing notes
+
 #### Scenario: No new knowledge
 - **WHEN** a review finds no significant decisions or new findings
 - **THEN** the agent can finish without creating a record
 
 ### Requirement: Knowledge synthesis
-After a feature or epic, the agent SHALL combine relevant findings, link to the original changes and correct outdated guidance. A significant architectural decision may warrant an ADR.
+After a feature or epic, the agent SHALL combine relevant findings, link to the original changes and correct outdated guidance.
 
 The agent and CLI MUST store wiki pages in `docs/wiki/` and ADRs in `docs/adr/`. Reserve `openspec/cairn/` for plugin files.
 
-The agent MUST maintain one index row per active Cairn page with a sibling link, a usage cue and keywords. The installer MUST preserve existing index content.
+The agent MUST maintain one direct topic row per current wiki page and per ADR with a sibling link, a usage cue and keywords. The installer MUST preserve existing index content.
+
+#### Scenario: Epic boundary
+- **WHEN** a feature or epic reaches the agreed boundary
+- **THEN** before edits the agent reports an outcome in chat for each source decision and assesses wiki practice and architectural rationale independently
+- **AND** before that boundary the agent leaves notes in the archive and defers synthesis
+
+#### Scenario: One architectural choice
+- **WHEN** active or archived materials establish an architectural choice and why it was made
+- **THEN** one ADR records its context, decision, rationale, consequences and precise sources without a status or a second approval of the architecture
+- **AND** related sources for the same choice share a record while independently reversible decisions remain separate
+
+#### Scenario: Missing rationale
+- **WHEN** options are still open, sources disagree or implementation alone is visible
+- **THEN** the agent identifies the missing evidence and leaves the question open outside ADRs
+
+#### Scenario: Partial revision
+- **WHEN** the team revisits one constraint of a previous choice
+- **THEN** a new ADR links the unchanged original and explains the reason and scope while every decision remains directly searchable
+- **AND** a correction to reconstructed history alone belongs in a separate evidenced explanation in the wiki or index
+
+#### Scenario: Testing a handoff
+- **WHEN** the agent synthesizes a completed group
+- **THEN** it tests the indexes with questions prepared before drafting, including symptoms, alternatives and identifiers, and reports misses separately from fallback results
+- **AND** the pages distinguish historical failure reports from what the available tests actually prove
 
 #### Scenario: Keeping indexes current
 - **WHEN** the agent creates, changes, renames or deletes a page
@@ -99,8 +151,17 @@ The agent MUST review affected knowledge after synthesis and support read-only a
 - **WHEN** an owner approves a consolidation proposal
 - **THEN** the agent preserves alternatives, conditions, uncertainties and evidence links, and verifies the updated pages and indexes
 
-#### Scenario: Confirmed replacement
-- **WHEN** an approved successor replaces a decision
+#### Scenario: Full audit
+- **WHEN** an owner asks for a full review
+- **THEN** the agent inventories archived and active directories, specifications and pages including archives without notes and reports gaps without writing
+- **AND** it tests first-pass recall by situation and identifier, verifies answers and sources and distinguishes historical constraints, plans and present behavior
+
+#### Scenario: Partial approval
+- **WHEN** evidence for one approved item changes
+- **THEN** only that item requires renewed review and independent approved edits can proceed without committing or publishing
+
+#### Scenario: Wiki consolidation
+- **WHEN** an approved wiki page replaces an earlier article
 - **THEN** the history table links the original page directly to an active successor, indexed recall returns the current page and full-text search retains access to the original
 
 ### Requirement: Consistent language across tools
@@ -123,6 +184,10 @@ The base distribution MUST support installation, search, capture, review, synthe
 #### Scenario: Standalone installation
 - **WHEN** a team uses standalone OpenSpec without a JavaScript toolchain
 - **THEN** it can merge the lifecycle fragment, use the Markdown templates and follow links to archived records
+
+#### Scenario: Checking pages during ongoing work
+- **WHEN** a team checks only the synthesized pages and indexes
+- **THEN** incomplete active records do not block that check and remain subject to the full CI check
 
 #### Scenario: Optional CI check
 - **WHEN** a CI runner executes the standalone CLI check with Node.js and no installed npm packages

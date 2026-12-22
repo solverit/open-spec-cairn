@@ -1,0 +1,3 @@
+| [Checkout architecture](architecture.md) | Order payment flow and handler registration | architecture, Orders, Billing, create, charge |
+| [Checkout architecture](architecture.md) | Order payment flow and handler registration | architecture, Orders, Billing, create, charge, order.created, consume |
+| [Checkout architecture](architecture.md) | Order payment flow and handler registration | architecture, Orders, Billing, create, charge, order.created, consume, reconciliation, reconcile |
