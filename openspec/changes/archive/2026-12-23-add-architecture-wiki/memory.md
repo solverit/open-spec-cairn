@@ -18,8 +18,8 @@
 
 ## Retrospective
 
-- OpenSpec — Active engineering-memory delta for Bootstrap, Sync and Audit. The main specification is unchanged by this work.
-- Code — The reminder and four existing actions route architecture work through the guides and shared skill. The installer ships ten files and detects local reminder conflicts. The CLI validates managed structure and local paths. English examples and prompts share a separate Russian search fixture for regression testing.
+- OpenSpec — The implementation shipped in ab5fd3c with the change still active. The archive brings four new requirements and the revised epic boundary into engineering-memory.
+- Code — The reminder and four existing actions route architecture work through the guides and shared skill. Synthesis runs Sync before epic deferral, then Maintain audits the affected scope. The installer ships ten files and detects local reminder conflicts. The CLI validates managed structure and local paths. A separate fixture covers Russian search.
 - Tests — npm test passed 53 tests. npm run validate passed all three items. Standalone, offline update and packaged installation passed. See acceptance.md for scenario coverage.
-- Review — Checked the working tree against the preview, archive design, existing actions and CLI. No independent new-chat agent trial or external code review.
+- Review — Checked the working tree against the preview, archive design, existing actions and CLI. Before the move, all six evidence paths were present on disk, in the index and in ab5fd3c. No incoming wiki or ADR links required repair. No independent new-chat agent trial or external code review.
 - Conclusion — The V4 link repair alone passes structural validation. Discovery from the entry point is still required to identify the missing reconciliation step.

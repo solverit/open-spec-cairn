@@ -4,7 +4,7 @@
 
 The starting point was main at f723cd5 with an uncommitted 0.2.0 preview, including search changes, status-free ADRs, a single AGENTS.md reminder and removal of CLAUDE.md. The project indexes were empty. The current engineering-memory specification and the original add-engineering-memory design agree on the separation of plugin files and project knowledge. The working specification supersedes the older design's second reminder and ADR conventions. This change leaves legacy ADRs intact. A Proposed label never establishes a decision.
 
-The 0.3.0 working version keeps the existing five actions and their trigger order. The only modified requirement in the delta narrows the epic deferral to ordinary lessons and ADRs. Four new requirements cover the architecture workflow. The archive rehearsal applied the delta in an isolated copy. The source change remains active. No release or commit was made.
+The 0.3.0 working version keeps the existing five actions and their trigger order. The only modified requirement in the delta narrows the epic deferral to ordinary lessons and ADRs. Four new requirements cover the architecture workflow. The archive rehearsal applied the delta in an isolated copy. The source change was still active when v0.3.0 shipped in ab5fd3c. The subsequent archive operation applies the delta on main without changing that release.
 
 ## Files by purpose
 
